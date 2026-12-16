@@ -4,7 +4,6 @@ import {
   CalendarOff,
   Check,
   Edit3,
-  Heart,
   Loader2,
   Mic,
   Plus,
@@ -489,7 +488,7 @@ export function PinkMealPrepPortal({
       <div className="pink-liquid-portal min-h-screen flex items-center justify-center p-5">
         <div className="pink-liquid-glass max-w-sm w-full p-7 text-center space-y-3">
           <div className="mx-auto h-12 w-12 rounded-2xl pink-jelly-btn-primary flex items-center justify-center">
-            <Heart className="h-5 w-5" />
+            <Utensils className="h-5 w-5" />
           </div>
           <h1 className="text-lg font-semibold text-[#2b1120]">
             Link Tidak Aktif
@@ -515,9 +514,8 @@ export function PinkMealPrepPortal({
               <div className="text-[14px] font-semibold tracking-tight text-[#2b1120] leading-tight truncate">
                 Meal Prep Paiz
               </div>
-              <div className="text-[11px] font-medium text-[#9d174d] flex items-center gap-1 truncate">
-                <Heart className="h-2.5 w-2.5 fill-[#ec4899] text-[#ec4899] shrink-0" />
-                <span className="truncate">{catererName}</span>
+              <div className="text-[11px] font-medium text-[#9d174d] truncate">
+                {catererName}
               </div>
             </div>
           </div>
