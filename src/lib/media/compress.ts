@@ -6,11 +6,14 @@
 
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "../supabase/client";
 import type { RawMediaInput } from "../types";
+import { blobToDataUrl, extractBase64FromDataUrl } from "./base64";
+
+export { blobToDataUrl, extractBase64FromDataUrl };
 
 export async function compressImageFile(
   file: File,
-  maxDimension = 1600,
-  quality = 0.84
+  maxDimension = 1280,
+  quality = 0.76
 ): Promise<File> {
   if (!file.type.startsWith("image/") || file.type === "image/gif") {
     return file;
@@ -23,7 +26,7 @@ export async function compressImageFile(
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
       let { width, height } = img;
-      if (width <= maxDimension && height <= maxDimension && file.size < 900_000) {
+      if (width <= maxDimension && height <= maxDimension && file.size < 550_000) {
         resolve(file);
         return;
       }
@@ -66,20 +69,6 @@ export async function compressImageFile(
 
     img.src = objectUrl;
   });
-}
-
-export function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(String(reader.result || ""));
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
-
-export function extractBase64FromDataUrl(dataUrl: string): string {
-  const idx = dataUrl.indexOf(",");
-  return idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
 }
 
 export async function uploadCaptureMedia(

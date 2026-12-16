@@ -41,10 +41,23 @@ export async function GET() {
     return NextResponse.json({ error: "Supabase client error" }, { status: 500 });
   }
 
-  const workspace = await fetchUserWorkspaceServer(supabase, auth.user.id);
+  const workspace = await fetchUserWorkspaceServer(supabase, auth.user.id, {
+    limit: 100,
+    preSignLimit: 20,
+  });
+
   return NextResponse.json({
     mode: "supabase",
     envStatus,
+    user: {
+      id: auth.user.id,
+      email: auth.user.email || "",
+      name:
+        auth.user.user_metadata?.full_name ||
+        auth.user.email?.split("@")[0] ||
+        "Faiz",
+      avatar_url: auth.user.user_metadata?.avatar_url,
+    },
     ...workspace,
   });
 }

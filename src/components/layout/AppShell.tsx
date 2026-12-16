@@ -14,17 +14,31 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { COLOR_STYLES } from "@/lib/constants";
 import { useCatatin } from "@/lib/store/CatatinContext";
 import { cn } from "@/lib/utils";
-import { PreviewStagingModal } from "../capture/PreviewStagingModal";
-import { CategoryModal } from "../categories/CategoryModal";
 import { CategoryIcon } from "../ui/CategoryIcon";
-import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./ThemeToggle";
+
+const PreviewStagingModal = dynamic(
+  () =>
+    import("../capture/PreviewStagingModal").then(
+      (m) => m.PreviewStagingModal
+    ),
+  { ssr: false }
+);
+const CategoryModal = dynamic(
+  () => import("../categories/CategoryModal").then((m) => m.CategoryModal),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import("./CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -34,7 +48,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     categories,
     pendingBatches,
+    commandOpen,
     setCommandOpen,
+    activePreviewBatch,
     signOut,
   } = useCatatin();
 
@@ -306,11 +322,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Slide-over Drawer */}
       {mobileDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden bg-black/50 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 md:hidden bg-black/50"
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="h-full w-[280px] bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] shadow-2xl relative"
+            className="h-full w-[280px] bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] shadow-xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -337,8 +353,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-30 flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur px-4 py-2.5">
+        {/* Mobile Top Bar (Crisp solid surface, 0 GPU blur overhead) */}
+        <header className="sticky top-0 z-30 flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -370,8 +386,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Mobile Thumb-Friendly Bottom Nav */}
-        <nav className="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur safe-pb">
+        {/* Mobile Thumb-Friendly Bottom Nav (Crisp solid surface, 0 GPU blur overhead) */}
+        <nav className="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] safe-pb">
           <div className="grid grid-cols-5 px-2 pt-1.5 pb-1">
             <Link
               href="/"
@@ -459,17 +475,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      {/* Global Overlays */}
-      <CommandPalette />
-      <PreviewStagingModal onCommitted={showToast} />
-      <CategoryModal
-        open={catModalOpen}
-        onClose={() => setCatModalOpen(false)}
-        onCreated={(slug) => {
-          showToast("Kategori custom baru berhasil dibuat & siap dikenali AI!");
-          router.push(`/c/${slug}`);
-        }}
-      />
+      {/* Global Overlays — Lazy-loaded & mounted strictly on demand */}
+      {commandOpen && <CommandPalette />}
+      {activePreviewBatch && <PreviewStagingModal onCommitted={showToast} />}
+      {catModalOpen && (
+        <CategoryModal
+          open={catModalOpen}
+          onClose={() => setCatModalOpen(false)}
+          onCreated={(slug) => {
+            showToast("Kategori custom baru berhasil dibuat & siap dikenali AI!");
+            router.push(`/c/${slug}`);
+          }}
+        />
+      )}
 
       {/* Toast Feedback */}
       {toast && (

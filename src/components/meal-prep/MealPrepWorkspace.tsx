@@ -22,7 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { blobToDataUrl, extractBase64FromDataUrl } from "@/lib/media/compress";
+import { createVoiceRecorder, normalizeRecordedMime } from "@/lib/media/audio";
+import { blobToDataUrl, extractBase64FromDataUrl } from "@/lib/media/base64";
 import type {
   MealPrepBatch,
   MealPrepHoliday,
@@ -334,25 +335,7 @@ export function MealPrepWorkspace({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredMime =
-        typeof MediaRecorder.isTypeSupported === "function"
-          ? MediaRecorder.isTypeSupported("audio/mp4")
-            ? "audio/mp4"
-            : MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-              ? "audio/webm;codecs=opus"
-              : MediaRecorder.isTypeSupported("audio/webm")
-                ? "audio/webm"
-                : ""
-          : "";
-
-      let recorder: MediaRecorder;
-      try {
-        recorder = preferredMime
-          ? new MediaRecorder(stream, { mimeType: preferredMime })
-          : new MediaRecorder(stream);
-      } catch {
-        recorder = new MediaRecorder(stream);
-      }
+      const { recorder, preferredMime } = createVoiceRecorder(stream);
 
       audioChunksRef.current = [];
       recorder.ondataavailable = (ev) => {
@@ -364,9 +347,7 @@ export function MealPrepWorkspace({
         setRecording(false);
         setRecordSec(0);
 
-        const actualMime = (recorder.mimeType || preferredMime || "audio/mp4")
-          .split(";")[0]
-          .trim();
+        const actualMime = normalizeRecordedMime(recorder.mimeType, preferredMime);
         const blob = new Blob(audioChunksRef.current, { type: actualMime });
         if (blob.size < 200) {
           showToast("Suara terlalu singkat — coba tahan lebih lama.");

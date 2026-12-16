@@ -11,8 +11,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { LiteMarkdown } from "@/components/ui/LiteMarkdown";
 import { useCatatin } from "@/lib/store/CatatinContext";
 import type { AskMessage } from "@/lib/types";
 import { formatWIBDate } from "@/lib/utils";
@@ -175,9 +174,7 @@ function AskContent() {
 
                   {/* Markdown Answer */}
                   <div className="catatin-prose text-sm">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {m.content}
-                    </ReactMarkdown>
+                    <LiteMarkdown content={m.content} />
                   </div>
 
                   {/* Source Reference Cards */}

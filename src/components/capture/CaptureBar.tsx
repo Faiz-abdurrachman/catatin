@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createVoiceRecorder, normalizeRecordedMime } from "@/lib/media/audio";
 import { uploadCaptureMedia } from "@/lib/media/compress";
 import { useCatatin } from "@/lib/store/CatatinContext";
 import type { RawMediaInput } from "@/lib/types";
@@ -128,25 +129,7 @@ export function CaptureBar({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredMime =
-        typeof MediaRecorder.isTypeSupported === "function"
-          ? MediaRecorder.isTypeSupported("audio/mp4")
-            ? "audio/mp4"
-            : MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-              ? "audio/webm;codecs=opus"
-              : MediaRecorder.isTypeSupported("audio/webm")
-                ? "audio/webm"
-                : ""
-          : "";
-
-      let recorder: MediaRecorder;
-      try {
-        recorder = preferredMime
-          ? new MediaRecorder(stream, { mimeType: preferredMime })
-          : new MediaRecorder(stream);
-      } catch {
-        recorder = new MediaRecorder(stream);
-      }
+      const { recorder, preferredMime } = createVoiceRecorder(stream);
 
       chunksRef.current = [];
       recorder.ondataavailable = (ev) => {
@@ -158,9 +141,7 @@ export function CaptureBar({
         setRecording(false);
         setRecordSeconds(0);
 
-        const actualMime = (recorder.mimeType || preferredMime || "audio/mp4")
-          .split(";")[0]
-          .trim();
+        const actualMime = normalizeRecordedMime(recorder.mimeType, preferredMime);
         const blob = new Blob(chunksRef.current, { type: actualMime });
         if (blob.size < 200) return;
         const ext = actualMime.includes("mp4") ? "m4a" : "webm";

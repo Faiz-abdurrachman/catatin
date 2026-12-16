@@ -10,12 +10,20 @@ import {
   Utensils,
   Wallet,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { CaptureBar } from "@/components/capture/CaptureBar";
-import { EntryDetailDrawer } from "@/components/categories/EntryDetailDrawer";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
+
+const EntryDetailDrawer = dynamic(
+  () =>
+    import("@/components/categories/EntryDetailDrawer").then(
+      (m) => m.EntryDetailDrawer
+    ),
+  { ssr: false }
+);
 import { COLOR_STYLES } from "@/lib/constants";
 import { useCatatin } from "@/lib/store/CatatinContext";
 import type { CatatinEntry } from "@/lib/types";
@@ -343,11 +351,13 @@ function HomeContent() {
         )}
       </section>
 
-      <EntryDetailDrawer
-        entry={selectedEntry}
-        category={selectedEntry ? catMap.get(selectedEntry.category_id) : undefined}
-        onClose={() => setSelectedEntry(null)}
-      />
+      {selectedEntry && (
+        <EntryDetailDrawer
+          entry={selectedEntry}
+          category={catMap.get(selectedEntry.category_id)}
+          onClose={() => setSelectedEntry(null)}
+        />
+      )}
     </div>
   );
 }

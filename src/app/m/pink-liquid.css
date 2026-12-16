@@ -1,160 +1,120 @@
 /* ==========================================================================
-   FULL-PINK LIQUID GLASS + AGAR-AGAR JELLY THEME
-   Scoped strictly to `.pink-liquid-portal` (Cece Marlika's Meal Prep Portal)
-   so Faiz's main Catatin workspace remains crisp minimalist.
+   FULL-PINK LIQUID GLASS LITE + PURE CSS AGAR-AGAR JELLY (ANDROID 60FPS)
+   Scoped strictly to `.pink-liquid-portal` (Cece Marlika's Meal Prep Portal).
+   - Zero infinite blur-[95px] GPU orbs
+   - Zero stacked backdrop-filter layers on scrolling cards
+   - Zero framer-motion JS overhead (100% hardware-accelerated CSS jelly)
    ========================================================================== */
 
 .pink-liquid-portal {
-  --pink-bg-canvas: #fdf0f6;
   --pink-ink-primary: #2b1120;
   --pink-ink-secondary: #6e425a;
   --pink-ink-tertiary: #9e6f88;
-
-  /* Full Sakura / Berry Rose Liquid Pink Accent */
   --pink-accent: #ec4899;
   --pink-accent-rgb: 236, 72, 153;
-  --pink-accent-light: #f986c0;
-  --pink-accent-deep: #db2777;
-
-  /* Ambient Pastel Full-Pink Refraction Orbs */
-  --pink-orb-1: rgba(244, 114, 182, 0.44);
-  --pink-orb-2: rgba(251, 113, 133, 0.34);
-  --pink-orb-3: rgba(236, 72, 153, 0.28);
-  --pink-orb-3-sec: rgba(249, 168, 212, 0.30);
 
   min-height: 100vh;
   color: var(--pink-ink-primary);
-  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
   background:
-    radial-gradient(960px 520px at 12% -6%, rgba(244, 114, 182, 0.30), transparent 62%),
-    radial-gradient(880px 520px at 90% 8%, rgba(251, 113, 133, 0.25), transparent 60%),
-    radial-gradient(820px 500px at 50% 98%, rgba(249, 168, 212, 0.32), transparent 62%),
+    radial-gradient(640px 360px at 10% -4%, rgba(244, 114, 182, 0.28), transparent 65%),
+    radial-gradient(580px 340px at 92% 6%, rgba(251, 113, 133, 0.22), transparent 62%),
+    radial-gradient(620px 360px at 50% 98%, rgba(249, 168, 212, 0.26), transparent 65%),
     linear-gradient(180deg, #fff5f9 0%, #fde8f2 52%, #fce4f0 100%);
   overflow-x: hidden;
-  position: relative;
-  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .pink-mono-num {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* Layer 2–4: Primary Full-Pink Liquid Glass Surface */
+/* Primary Full-Pink Liquid Glass Lite Card (0 live GPU blur, crisp specular rim) */
 .pink-liquid-glass {
   position: relative;
-  border-radius: 26px;
+  border-radius: 24px;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.80) 0%,
-    rgba(255, 239, 247, 0.62) 52%,
-    rgba(253, 224, 239, 0.72) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 242, 249, 0.86) 55%,
+    rgba(253, 229, 241, 0.88) 100%
   );
-  backdrop-filter: blur(26px) saturate(200%);
-  -webkit-backdrop-filter: blur(26px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 5px rgba(var(--pink-accent-rgb), 0.13),
-    inset 1.5px 0 1px rgba(255, 255, 255, 0.72),
-    0 18px 40px -14px rgba(190, 24, 93, 0.18),
-    0 3px 10px -2px rgba(43, 17, 32, 0.05);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 10px 24px -12px rgba(190, 24, 93, 0.16);
 }
 
-.pink-liquid-glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    132deg,
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(255, 255, 255, 0.16) 28%,
-    rgba(255, 255, 255, 0) 54%
-  );
+/* List card paint optimization for long batches on Android Chrome */
+.pink-menu-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
 }
 
-/* Nested Rose-Milk Jelly Cushion (Stat Boxes & Menu Rows) */
+/* Nested Rose-Milk Jelly Cushion (Stat Boxes & Recording Strip) */
 .pink-liquid-subcard {
   position: relative;
-  border-radius: 20px;
+  border-radius: 18px;
   background: linear-gradient(
     158deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 236, 246, 0.56) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(255, 238, 247, 0.82) 100%
   );
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.96),
-    inset 0 -1.5px 3px rgba(var(--pink-accent-rgb), 0.10),
-    0 8px 20px -8px rgba(190, 24, 93, 0.14);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 6px 14px -8px rgba(190, 24, 93, 0.14);
 }
 
-/* Sticky Frosted Pink Liquid Navigation Bar */
+/* Sticky Pink Navigation Bar (0 blur on touch Android; gentle blur on desktop hover devices) */
 .pink-liquid-nav {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 247, 251, 0.82) 0%,
-    rgba(253, 232, 243, 0.68) 100%
-  );
-  backdrop-filter: blur(28px) saturate(210%);
-  -webkit-backdrop-filter: blur(28px) saturate(210%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.86);
-  box-shadow:
-    inset 0 -1px 0 rgba(var(--pink-accent-rgb), 0.12),
-    0 8px 28px -14px rgba(190, 24, 93, 0.16);
+  background: rgba(255, 245, 250, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 16px -10px rgba(190, 24, 93, 0.15);
 }
 
-/* Concave Pink Glass Well (Segmented Tab Track) */
+@media (hover: hover) and (pointer: fine) {
+  .pink-liquid-nav {
+    background: rgba(255, 245, 250, 0.84);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+/* Concave Pink Well (Segmented Tab Track & Progress Track) */
 .pink-liquid-well {
   background: linear-gradient(
     180deg,
-    rgba(249, 213, 232, 0.54) 0%,
-    rgba(255, 240, 248, 0.68) 100%
+    rgba(249, 213, 232, 0.62) 0%,
+    rgba(255, 242, 249, 0.82) 100%
   );
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    inset 0 2px 6px rgba(190, 24, 93, 0.11),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 2px 5px rgba(190, 24, 93, 0.10);
 }
 
-/* Sliding Active Tab Liquid Bubble */
-.pink-liquid-tab-bubble {
+/* Active Tab Liquid Bubble */
+.pink-liquid-tab-active {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.98) 0%,
-    rgba(255, 238, 247, 0.86) 100%
+    rgba(255, 239, 247, 0.92) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 1),
-    inset 0 -1.5px 3px rgba(var(--pink-accent-rgb), 0.14),
-    0 6px 16px -4px rgba(190, 24, 93, 0.20),
-    0 1px 3px rgba(43, 17, 32, 0.06);
+    0 4px 12px -4px rgba(190, 24, 93, 0.20);
 }
 
-/* Glossy Candy-Pink "Agar-Agar" Primary Button */
+/* Glossy Candy-Pink Primary Button */
 .pink-jelly-btn-primary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(
-    145deg,
-    #f986c0 0%,
-    #ec4899 52%,
-    #db2777 100%
-  );
+  background: linear-gradient(145deg, #f986c0 0%, #ec4899 52%, #db2777 100%);
   border: 1px solid rgba(255, 255, 255, 0.56);
   color: #ffffff;
   box-shadow:
-    inset 0 2.5px 2px rgba(255, 255, 255, 0.58),
-    inset 0 -3px 6px rgba(131, 24, 67, 0.34),
-    0 12px 26px -6px rgba(236, 72, 153, 0.52),
-    0 2px 6px rgba(219, 39, 119, 0.24);
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.52),
+    0 8px 18px -6px rgba(236, 72, 153, 0.48);
 }
 
 .pink-jelly-btn-primary::after {
@@ -163,14 +123,10 @@
   left: 10%;
   right: 10%;
   top: 2px;
-  height: 44%;
+  height: 40%;
   border-radius: 9999px;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.48) 0%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 /* Glossy Rose-Berry Recording Button */
@@ -181,152 +137,100 @@
   border: 1px solid rgba(255, 255, 255, 0.55);
   color: #ffffff;
   box-shadow:
-    inset 0 2px 2px rgba(255, 255, 255, 0.5),
-    inset 0 -3px 6px rgba(136, 19, 55, 0.35),
-    0 12px 28px -6px rgba(225, 29, 72, 0.52);
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.45),
+    0 8px 20px -6px rgba(225, 29, 72, 0.48);
 }
 
-.pink-jelly-btn-recording::after {
-  content: "";
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 2px;
-  height: 42%;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.42) 0%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-
-/* Crystal Clear Blush Liquid Glass Secondary Button */
+/* Crystal Blush Secondary Button (0 blur) */
 .pink-jelly-btn-glass {
-  position: relative;
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(255, 234, 245, 0.68) 100%
-  );
-  backdrop-filter: blur(16px) saturate(185%);
-  -webkit-backdrop-filter: blur(16px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  color: var(--pink-ink-primary);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 1),
-    inset 0 -1.5px 2px rgba(var(--pink-accent-rgb), 0.12),
-    0 6px 18px -6px rgba(190, 24, 93, 0.18),
-    0 1px 3px rgba(43, 17, 32, 0.04);
-}
-
-.pink-jelly-btn-glass:hover {
   background: linear-gradient(
     160deg,
     rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 228, 242, 0.82) 100%
+    rgba(255, 236, 246, 0.88) 100%
   );
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  color: var(--pink-ink-primary);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 4px 12px -6px rgba(190, 24, 93, 0.18);
 }
 
-/* Translucent Jelly Badges (Status & Tags) */
+/* Pure CSS Agar-Agar Jelly Squash-and-Stretch (0 KB JS!) */
+.pink-jelly-tap {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  touch-action: manipulation;
+}
+
+.pink-jelly-tap:active {
+  transform: scaleX(1.06) scaleY(0.91);
+}
+
+/* Translucent Pink Badges */
 .pink-badge-soft {
-  background: linear-gradient(
-    155deg,
-    rgba(244, 114, 182, 0.20),
-    rgba(236, 72, 153, 0.10)
-  );
+  background: linear-gradient(155deg, rgba(244, 114, 182, 0.22), rgba(236, 72, 153, 0.10));
   border: 1px solid rgba(236, 72, 153, 0.28);
   color: #9d174d;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
 .pink-badge-belum {
-  background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.86),
-    rgba(252, 231, 243, 0.68)
-  );
-  border: 1px solid rgba(244, 114, 182, 0.30);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(252, 231, 243, 0.80));
+  border: 1px solid rgba(244, 114, 182, 0.34);
   color: #831843;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .pink-badge-dimasak {
-  background: linear-gradient(
-    155deg,
-    rgba(253, 186, 116, 0.30),
-    rgba(251, 146, 60, 0.16)
-  );
-  border: 1px solid rgba(234, 88, 12, 0.28);
+  background: linear-gradient(155deg, rgba(254, 215, 170, 0.55), rgba(253, 186, 116, 0.30));
+  border: 1px solid rgba(234, 88, 12, 0.30);
   color: #9a3412;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
 .pink-badge-terkirim {
-  background: linear-gradient(
-    155deg,
-    rgba(236, 72, 153, 0.22),
-    rgba(219, 39, 119, 0.12)
-  );
-  border: 1px solid rgba(219, 39, 119, 0.34);
+  background: linear-gradient(155deg, rgba(244, 114, 182, 0.28), rgba(219, 39, 119, 0.16));
+  border: 1px solid rgba(219, 39, 119, 0.36);
   color: #9d174d;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .pink-badge-safe {
-  background: linear-gradient(
-    155deg,
-    rgba(52, 211, 153, 0.22),
-    rgba(16, 185, 129, 0.10)
-  );
-  border: 1px solid rgba(16, 185, 129, 0.28);
+  background: linear-gradient(155deg, rgba(167, 243, 208, 0.55), rgba(52, 211, 153, 0.22));
+  border: 1px solid rgba(16, 185, 129, 0.30);
   color: #065f46;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-/* Soft Pink Glass Form Input */
+/* Soft Pink Form Input */
 .pink-glass-input {
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(244, 114, 182, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(244, 114, 182, 0.32);
   color: var(--pink-ink-primary);
-  box-shadow: inset 0 1.5px 3px rgba(190, 24, 93, 0.06);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .pink-glass-input:focus {
   outline: none;
-  border-color: rgba(236, 72, 153, 0.65);
-  box-shadow:
-    0 0 0 3px rgba(236, 72, 153, 0.15),
-    inset 0 1px 2px rgba(190, 24, 93, 0.05);
+  border-color: rgba(236, 72, 153, 0.7);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.16);
 }
 
-/* Ambient Drifting Orbs Keyframes (GPU Compositor Only) */
-@keyframes pink-orb-a {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(38px, 26px, 0) scale(1.08); }
+/* Lightweight CSS entrance animation for modals & toasts */
+@keyframes pink-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-@keyframes pink-orb-b {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(-44px, 32px, 0) scale(0.94); }
+.pink-sheet-in {
+  animation: pink-sheet-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-
-@keyframes pink-orb-c {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(28px, -30px, 0) scale(1.06); }
-}
-
-.pink-orb-float-a { animation: pink-orb-a 16s ease-in-out infinite; }
-.pink-orb-float-b { animation: pink-orb-b 20s ease-in-out infinite; }
-.pink-orb-float-c { animation: pink-orb-c 18s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pink-orb-float-a,
-  .pink-orb-float-b,
-  .pink-orb-float-c {
+  .pink-jelly-tap,
+  .pink-sheet-in {
     animation: none !important;
+    transition: none !important;
   }
 }

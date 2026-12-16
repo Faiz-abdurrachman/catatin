@@ -10,9 +10,8 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useEffect, useMemo, useState } from "react";
+import { LiteMarkdown } from "@/components/ui/LiteMarkdown";
 import { useCatatin } from "@/lib/store/CatatinContext";
 import type { CatatinEntry, Category } from "@/lib/types";
 import { formatWIBDate } from "@/lib/utils";
@@ -32,6 +31,43 @@ export function EntryDetailDrawer({
   const [content, setContent] = useState(entry?.content_md || "");
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [signedMap, setSignedMap] = useState<Record<string, string>>({});
+
+  // On-demand media URL signing for older entries skipped during lightweight initial workspace load
+  useEffect(() => {
+    if (!entry) return;
+    const missingPaths = entry.media
+      .filter((m) => !m.url && m.storage_path && !m.storage_path.startsWith("local/"))
+      .map((m) => m.storage_path);
+    if (missingPaths.length === 0) return;
+
+    let cancelled = false;
+    fetch("/api/media/sign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: missingPaths }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.urls) {
+          setSignedMap((prev) => ({ ...prev, ...data.urls }));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entry]);
+
+  const resolvedMedia = useMemo(
+    () =>
+      (entry?.media || []).map((m) => ({
+        ...m,
+        url: m.url || signedMap[m.storage_path],
+      })),
+    [entry?.media, signedMap]
+  );
 
   if (!entry) return null;
 
@@ -60,13 +96,13 @@ export function EntryDetailDrawer({
     onClose();
   };
 
-  const images = entry.media.filter((m) => m.media_type === "image" && m.url);
-  const audios = entry.media.filter((m) => m.media_type === "audio" && m.url);
+  const images = resolvedMedia.filter((m) => m.media_type === "image" && m.url);
+  const audios = resolvedMedia.filter((m) => m.media_type === "audio" && m.url);
 
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
+        className="fixed inset-0 z-50 flex justify-end bg-black/45"
         onClick={onClose}
       >
         <div
@@ -159,9 +195,7 @@ export function EntryDetailDrawer({
 
                 {entry.content_md && (
                   <div className="catatin-prose">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {entry.content_md}
-                    </ReactMarkdown>
+                    <LiteMarkdown content={entry.content_md} />
                   </div>
                 )}
               </>
@@ -179,7 +213,7 @@ export function EntryDetailDrawer({
                     key={a.id}
                     className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2"
                   >
-                    <audio controls src={a.url} className="w-full h-9" />
+                    <audio controls preload="none" src={a.url} className="w-full h-9" />
                     {a.extracted_text && (
                       <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                         <strong>Transkrip:</strong> {a.extracted_text}
@@ -207,6 +241,8 @@ export function EntryDetailDrawer({
                       <img
                         src={img.url}
                         alt={img.file_name || "Lampiran"}
+                        loading="lazy"
+                        decoding="async"
                         className="h-40 w-full object-cover transition-transform group-hover:scale-105"
                       />
                       <span className="absolute right-2 bottom-2 rounded-lg bg-black/60 p-1.5 text-white opacity-80 group-hover:opacity-100">

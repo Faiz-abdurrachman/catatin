@@ -39,6 +39,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const pathname = request.nextUrl.pathname;
+
+  // Fast-path public routes (Portal Cece /m/*, Telegram webhook, Cron, PWA assets)
+  // without wasting a server-to-Supabase auth.getUser() round-trip!
+  if (isPublicPath(pathname) && pathname !== "/login") {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({
     request: { headers: request.headers },
   });
@@ -65,8 +73,6 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
 
   if (isPublicPath(pathname)) {
     if (pathname === "/login" && user) {

@@ -23,13 +23,21 @@ export async function ensureUserSeededServer(
   supabase: SupabaseClient,
   userId: string
 ): Promise<{ categories: Category[]; wallets: Wallet[] }> {
-  const { data: existingCats } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("user_id", userId)
-    .order("sort_order", { ascending: true });
+  const [catsRes, walletsRes] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("*")
+      .eq("user_id", userId)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("wallets")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true }),
+  ]);
 
-  let categories = (existingCats || []) as Category[];
+  let categories = (catsRes.data || []) as Category[];
+  let wallets = (walletsRes.data || []) as Wallet[];
 
   if (categories.length === 0) {
     const toInsert = CORE_CATEGORIES.map((c) => ({
@@ -43,14 +51,6 @@ export async function ensureUserSeededServer(
       .order("sort_order", { ascending: true });
     categories = (inserted || []) as Category[];
   }
-
-  const { data: existingWallets } = await supabase
-    .from("wallets")
-    .select("*")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true });
-
-  let wallets = (existingWallets || []) as Wallet[];
 
   if (wallets.length === 0) {
     const wInsert = DEFAULT_WALLETS.map((w) => ({
@@ -68,21 +68,24 @@ export async function ensureUserSeededServer(
 }
 
 /**
- * Hydrates all non-vault entries for a user (used by API Ask, Cron Morning Brief, and SSR).
+ * Hydrates non-vault entries for a user (used by API Workspace, API Ask, Cron Morning Brief).
  * Strictly NEVER touches vault_items or vault_config.
  */
 export async function fetchUserWorkspaceServer(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  options?: { limit?: number; preSignLimit?: number }
 ): Promise<{
   categories: Category[];
   wallets: Wallet[];
   entries: CatatinEntry[];
   pendingBatches: CaptureBatch[];
 }> {
-  const { categories, wallets } = await ensureUserSeededServer(supabase, userId);
+  const entryLimit = options?.limit ?? 400;
+  const preSignLimit = options?.preSignLimit ?? 60;
 
   const [
+    seeded,
     entriesRes,
     mediaRes,
     financeRes,
@@ -91,12 +94,13 @@ export async function fetchUserWorkspaceServer(
     scheduleRes,
     batchesRes,
   ] = await Promise.all([
+    ensureUserSeededServer(supabase, userId),
     supabase
       .from("entries")
       .select("*")
       .eq("user_id", userId)
       .order("occurred_at", { ascending: false })
-      .limit(400),
+      .limit(entryLimit),
     supabase.from("entry_media").select("*").eq("user_id", userId),
     supabase.from("finance_entries").select("*").eq("user_id", userId),
     supabase.from("gym_sessions").select("*").eq("user_id", userId),
@@ -112,8 +116,12 @@ export async function fetchUserWorkspaceServer(
       .eq("user_id", userId)
       .in("status", ["pending", "failed"])
       .order("created_at", { ascending: false })
-      .limit(30),
+      .limit(20),
   ]);
+
+  const { categories, wallets } = seeded;
+  const rawEntries = entriesRes.data || [];
+  const loadedEntryIds = new Set(rawEntries.map((e) => e.id as string));
 
   const financeMap = new Map(
     (financeRes.data || []).map((f) => [f.entry_id as string, f])
@@ -144,9 +152,15 @@ export async function fetchUserWorkspaceServer(
     (scheduleRes.data || []).map((s) => [s.entry_id as string, s])
   );
 
-  // Batch sign storage URLs for media attachments
-  const rawMediaRows = mediaRes.data || [];
+  // Batch sign storage URLs ONLY for the most recent loaded entries (older media signs on demand via /api/media/sign)
+  const rawMediaRows = (mediaRes.data || []).filter((m) =>
+    loadedEntryIds.has(m.entry_id as string)
+  );
+  const recentEntryIds = new Set(
+    rawEntries.slice(0, preSignLimit).map((e) => e.id as string)
+  );
   const storagePaths = rawMediaRows
+    .filter((m) => recentEntryIds.has(m.entry_id as string))
     .map((m) => m.storage_path as string)
     .filter((p) => p && !p.startsWith("local/"));
 
