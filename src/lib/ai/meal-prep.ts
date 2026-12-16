@@ -1,13 +1,16 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { DAY_NAMES_ID } from "../constants";
 import type {
+  MealPrepAiOperation,
+  MealPrepHoliday,
   MealPrepParseResult,
+  MealPrepSlot,
   MealPrepVoiceDraftHoliday,
   MealPrepVoiceDraftSlot,
   MealStatus,
   MealTime,
 } from "../meal-prep/types";
-import { DAY_NAMES_ID } from "../constants";
 import { getWIBParts } from "../utils";
 import {
   generateContentResilient,
@@ -30,10 +33,31 @@ const ParsedHolidaySchema = z.object({
   reason: z.string().default("Libur masak"),
 });
 
+const ParsedOpSchema = z.object({
+  op: z.enum(["delete_slot", "update_slot", "merge_slots", "delete_holiday"]),
+  slot_id: z.string().optional(),
+  slot_number: z.number().int().optional(),
+  slot_ids: z.array(z.string()).optional(),
+  slot_numbers: z.array(z.number().int()).optional(),
+  holiday_id: z.string().optional(),
+  label: z.string().optional(),
+  reason: z.string().optional(),
+  meal_date: z.string().optional(),
+  meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).optional(),
+  menu: z.string().optional(),
+  protein: z.string().optional(),
+  carbs: z.string().optional(),
+  fiber: z.string().optional(),
+  status: z.enum(["Belum", "Dimasak", "Terkirim"]).optional(),
+  notes: z.string().optional(),
+});
+
 const MealPrepParseSchema = z.object({
   transcript: z.string().default(""),
+  summary: z.string().default(""),
   slots: z.array(ParsedSlotSchema).default([]),
   holidays: z.array(ParsedHolidaySchema).default([]),
+  operations: z.array(ParsedOpSchema).default([]),
 });
 
 function formatDateKeyOffset(base: Date, deltaDays: number): string {
@@ -53,18 +77,40 @@ function normalizeDateStr(input: string | undefined, fallbackDate: string): stri
   return fallbackDate;
 }
 
+function formatSlotContext(slots: MealPrepSlot[]): string {
+  if (slots.length === 0) return "(Belum ada menu di batch aktif)";
+  return slots
+    .map(
+      (s) =>
+        `- [id:${s.id}] #${s.slot_number} | tgl:${s.meal_date || "-"} | ${s.meal_time} | status:${s.status} | menu:${s.menu}`
+    )
+    .join("\n");
+}
+
+function formatHolidayContext(holidays: MealPrepHoliday[]): string {
+  if (holidays.length === 0) return "(Belum ada hari libur)";
+  return holidays
+    .map((h) => `- [id:${h.id}] tgl:${h.holiday_date} | alasan:${h.reason}`)
+    .join("\n");
+}
+
 /**
- * Gemini 2.5 Flash Voice & Text Parser specifically tailored for Meal Prep catering input.
- * Understands natural Indonesian speech from Cece Marlika or Faiz (menus, optional protein/carbs/fiber,
- * dates, Pagi/Siang/Malam, status Belum/Dimasak/Terkirim, and Hari Libur Masak).
+ * Gemini 2.5 Flash Voice & Text AI Assistant for Meal Prep.
+ * Supports BOTH adding new menus/holidays AND batch multi-action management
+ * (delete multiple slots, merge split slots into 1, batch status/menu updates, delete holidays).
  */
 export async function parseMealPrepVoiceOrText(params: {
   text?: string;
   audioBase64?: string;
   audioMimeType?: string;
+  existingSlots?: MealPrepSlot[];
+  existingHolidays?: MealPrepHoliday[];
 }): Promise<MealPrepParseResult> {
   const rawText = (params.text || "").trim();
   const hasAudio = Boolean(params.audioBase64 && params.audioMimeType);
+  const existingSlots = params.existingSlots || [];
+  const existingHolidays = params.existingHolidays || [];
+
   const now = new Date();
   const wib = getWIBParts(now);
   const todayKey = wib.dateKey;
@@ -73,58 +119,64 @@ export async function parseMealPrepVoiceOrText(params: {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
   if (!apiKey || apiKey === "your-gemini-api-key") {
-    return runLocalFallbackMealPrepParser(rawText, todayKey, tomorrowKey, hasAudio);
+    return runLocalFallbackMealPrepParser(
+      rawText,
+      todayKey,
+      tomorrowKey,
+      hasAudio,
+      existingSlots
+    );
   }
 
   try {
     const ai = new GoogleGenAI({ apiKey });
     const modelName = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
-    const systemPrompt = `Kamu adalah asisten pencatat Meal Prep catering (Cece Marlika untuk Paiz) berbahasa Indonesia.
+    const systemPrompt = `Kamu adalah Asisten AI Meal Prep catering (Cece Marlika untuk Paiz) berbahasa Indonesia.
 Hari & tanggal saat ini (WIB Asia/Jakarta): ${DAY_NAMES_ID[wib.dayOfWeek]}, ${todayKey} (jam ${wib.hour}:${wib.minute}).
 Besok adalah: ${tomorrowKey}.
 
+DAFTAR MENU YANG SUDAH ADA DI BATCH AKTIF:
+${formatSlotContext(existingSlots)}
+
+DAFTAR HARI LIBUR MASAK YANG SUDAH ADA:
+${formatHolidayContext(existingHolidays)}
+
 TUGASMU:
-1. Dengarkan audio suara (jika ada) dan/atau baca teks yang diberikan. Tuliskan transkrip lengkap dan akurat di field "transcript".
-2. Ekstrak jadwal menu makanan ke array "slots":
-   - ATURAN KERAS PEMISAHAN SLOT:
-     * Dalam 1 kotak meal prep biasanya ada beberapa komponen sekaligus (karbo + lauk/protein + sayur/serat), contoh: "bihun rawon, singkong ayam", "tempe bakar sambal, talas rebus, lalapan", "dada ayam panggang, tumis selada air", "nasi merah ayam woku brokoli".
-     * SEMUA komponen untuk tanggal & waktu makan yang sama WAJIB digabung menjadi **1 (SATU) slot utuh**! JANGAN PERNAH dipecah jadi 2 slot terpisah!
-     * HANYA pecah menjadi 2+ slot jika pembicara secara eksplisit menyebut **waktu makan berbeda** (misal: "siang ayam panggang, malam sup ayam jahe") ATAU **tanggal/hari berbeda** (misal: "tanggal 17 ..., tanggal 18 ..." atau "besok ..., lusa ...").
-   - "meal_date": format WAJIB "YYYY-MM-DD". Hitung tanggal akurat untuk "hari ini" (${todayKey}), "besok" (${tomorrowKey}), "lusa", nama hari (Senin..Minggu terdekat), atau tanggal eksplisit (misal "17 Desember" -> "${wib.year}-12-17").
-   - "meal_time": pilih tepat satu dari "Pagi", "Siang", "Malam", "Snack" (default "Siang" jika tidak disebut).
-   - "menu": ringkasan nama menu lengkap 1 kotak yang rapi dengan kapital wajar (misal "Bihun rawon, singkong ayam" atau "Dada ayam panggang, tumis selada air").
-   - Ekstrak komponen gizi OPSIONAL ke 3 field ini (kosongkan "" jika tidak disebut/tidak relevan, TIDAK perlu mengarang):
-     * "protein": komponen protein/lauk (misal "Dada ayam panggang", "Rawon daging, ayam", "Tempe bakar", "Telur rebus")
-     * "carbs": komponen karbohidrat (misal "Nasi merah", "Bihun, singkong", "Talas rebus", "Kentang")
-     * "fiber": komponen serat/sayur/buah (misal "Brokoli kukus", "Tumis selada air", "Lalapan")
-   - "status": pilih tepat satu dari "Belum", "Dimasak", "Terkirim" (default "Belum"; "udah dimasak"/"lagi dimasak" -> "Dimasak"; "udah dikirim"/"terkirim"/"diantar" -> "Terkirim").
-   - "notes": catatan tambahan opsional di luar komponen gizi (kosongkan "" jika tidak ada).
-3. Jika pembicara menyebut **libur masak / off / nggak masak / skip masak / ada acara** pada tanggal tertentu, masukkan ke array "holidays":
-   - "holiday_date": format WAJIB "YYYY-MM-DD"
-   - "reason": alasan singkat (misal "Libur masak — acara luar").
+Dengarkan suara / baca teks user. User bisa:
+A) MENAMBAH menu baru / hari libur baru ("slots" & "holidays"), DAN/ATAU
+B) MERAPIKAN / MENGELOLA BANYAK MENU SEKALIGUS dalam 1 perintah ("operations") — misalnya menghapus beberapa menu hari ini, menggabungkan 2 slot yang kepisah jadi 1 menu, mengubah status banyak menu sekaligus, mengedit nama menu/tanggal, atau menghapus hari libur!
+
+ATURAN PENTING:
+1. "transcript": tuliskan transkrip lengkap suara/teks user.
+2. "summary": ringkasan singkat 1 kalimat bahasa Indonesia tentang apa yang akan dilakukan (misal "Menghapus 2 menu hari ini & menambah 1 menu baru").
+3. Array "operations" (untuk MENGUBAH / MENGHAPUS / MENGGABUNG data yang SUDAH ADA — gunakan HANYA id/nomor yang benar-benar ada di daftar di atas!):
+   - Hapus menu: { "op": "delete_slot", "slot_id": "<id asli>", "slot_number": <nomor>, "label": "#<no> <menu> (<tgl>)" }
+     * Jika user bilang "hapus menu hari ini semua" atau "hapus tanggal 16 Desember dulu" atau "hapus #9 dan #10", keluarkan 1 objek delete_slot untuk MASING-MASING slot yang cocok!
+   - Gabung 2+ slot jadi 1 menu utuh: { "op": "merge_slots", "slot_ids": ["<id1>", "<id2>"], "slot_numbers": [9, 10], "menu": "<menu gabungan rapi>", "protein": "...", "carbs": "...", "fiber": "...", "meal_date": "YYYY-MM-DD", "meal_time": "Siang", "status": "Terkirim", "label": "Gabung #9 & #10 -> <menu>" }
+     * Contoh: "gabungin menu nomor 9 sama 10" atau "gabung menu yang tanggalnya sama hari ini".
+   - Ubah / edit menu atau status: { "op": "update_slot", "slot_id": "<id asli>", "slot_number": <no>, "label": "Ubah #<no> -> ...", plus hanya field yang berubah: menu/protein/carbs/fiber/meal_date/meal_time/status/notes }
+     * Contoh: "tandai semua menu hari ini terkirim" atau "ubah nomor 5 jadi ayam kecap status dimasak".
+   - Hapus hari libur: { "op": "delete_holiday", "holiday_id": "<id asli>", "label": "Hapus libur <tgl>" }
+4. Array "slots" (HANYA untuk MENAMBAH menu BARU yang belum ada):
+   - ATURAN KERAS PEMISAHAN SLOT: Semua komponen 1 kotak makan (protein + karbo + sayur/serat) untuk tanggal & waktu yang sama WAJIB digabung menjadi **1 slot utuh**! JANGAN dipecah kecuali user menyebut waktu makan berbeda (siang vs malam) atau tanggal berbeda!
+   - "meal_date": "YYYY-MM-DD" (hari ini=${todayKey}, besok=${tomorrowKey}).
+   - "meal_time": "Pagi" | "Siang" | "Malam" | "Snack" (default "Siang").
+   - "menu": nama menu lengkap 1 kotak rapi.
+   - "protein", "carbs", "fiber": isi opsional dari menu (kosongkan "" jika tidak disebut).
+   - "status": "Belum" | "Dimasak" | "Terkirim" (default "Belum").
+   - "notes": catatan tambahan ("" jika tidak ada).
+5. Array "holidays" (HANYA untuk MENAMBAH hari libur masak baru):
+   - { "holiday_date": "YYYY-MM-DD", "reason": "alasan singkat" }
+6. User boleh menggabung beberapa aksi sekaligus dalam 1 kalimat! Contoh: "hapus menu hari ini dulu, terus tambah besok siang nasi merah ayam woku brokoli, sama tanggal 18 libur" -> isi "operations" (delete_slot) + "slots" (menu besok) + "holidays" (18 Des) sekaligus!
 
 KEMBALIKAN HANYA JSON VALID:
 {
   "transcript": "string",
-  "slots": [
-    {
-      "meal_date": "YYYY-MM-DD",
-      "meal_time": "Pagi|Siang|Malam|Snack",
-      "menu": "string",
-      "protein": "string",
-      "carbs": "string",
-      "fiber": "string",
-      "status": "Belum|Dimasak|Terkirim",
-      "notes": ""
-    }
-  ],
-  "holidays": [
-    {
-      "holiday_date": "YYYY-MM-DD",
-      "reason": "string"
-    }
-  ]
+  "summary": "string",
+  "operations": [],
+  "slots": [],
+  "holidays": []
 }`;
 
     const parts: Array<
@@ -133,10 +185,10 @@ KEMBALIKAN HANYA JSON VALID:
     > = [];
 
     if (rawText) {
-      parts.push({ text: `INPUT TEKS:\n"""\n${rawText}\n"""` });
+      parts.push({ text: `PERINTAH USER:\n"""\n${rawText}\n"""` });
     } else {
       parts.push({
-        text: "Dengarkan rekaman suara meal prep di bawah ini, transkripsikan, dan ekstrak daftar menu makanan (gabungkan komponen 1 kotak makan jadi 1 slot beserta protein/carbs/fiber opsional) atau hari libur masak ke JSON.",
+        text: "Dengarkan rekaman suara user untuk Meal Prep, transkripsikan, dan buat rencana aksi (tambah menu/libur, atau hapus/gabung/ubah menu yang sudah ada) dalam JSON.",
       });
     }
 
@@ -166,8 +218,124 @@ KEMBALIKAN HANYA JSON VALID:
     const validated = MealPrepParseSchema.safeParse(parsedJson);
 
     if (!validated.success) {
-      return runLocalFallbackMealPrepParser(rawText, todayKey, tomorrowKey, hasAudio);
+      return runLocalFallbackMealPrepParser(
+        rawText,
+        todayKey,
+        tomorrowKey,
+        hasAudio,
+        existingSlots
+      );
     }
+
+    // Strict ID resolution & grounding against real DB rows (zero hallucinated IDs!)
+    const slotById = new Map(existingSlots.map((s) => [s.id, s]));
+    const slotByNumber = new Map(existingSlots.map((s) => [s.slot_number, s]));
+    const holidayById = new Map(existingHolidays.map((h) => [h.id, h]));
+
+    const resolveSlot = (id?: string, num?: number): MealPrepSlot | undefined => {
+      if (id && slotById.has(id)) return slotById.get(id);
+      if (num !== undefined && slotByNumber.has(num)) return slotByNumber.get(num);
+      return undefined;
+    };
+
+    const operations: MealPrepAiOperation[] = [];
+    const seenDeletes = new Set<string>();
+
+    validated.data.operations.forEach((rawOp, idx) => {
+      const tempId = `mp-op-${Date.now()}-${idx}`;
+
+      if (rawOp.op === "delete_slot") {
+        const target = resolveSlot(rawOp.slot_id, rawOp.slot_number);
+        if (!target || seenDeletes.has(target.id)) return;
+        seenDeletes.add(target.id);
+        operations.push({
+          temp_id: tempId,
+          op: "delete_slot",
+          slot_id: target.id,
+          slot_number: target.slot_number,
+          label:
+            rawOp.label?.trim() ||
+            `#${target.slot_number} ${target.menu} (${target.meal_date || "-"} · ${target.meal_time})`,
+          reason: rawOp.reason?.trim(),
+        });
+        return;
+      }
+
+      if (rawOp.op === "update_slot") {
+        const target = resolveSlot(rawOp.slot_id, rawOp.slot_number);
+        if (!target) return;
+        operations.push({
+          temp_id: tempId,
+          op: "update_slot",
+          slot_id: target.id,
+          slot_number: target.slot_number,
+          label: rawOp.label?.trim() || `Ubah #${target.slot_number} ${target.menu}`,
+          meal_date: rawOp.meal_date
+            ? normalizeDateStr(rawOp.meal_date, target.meal_date || todayKey)
+            : undefined,
+          meal_time: rawOp.meal_time,
+          menu: rawOp.menu?.trim() || undefined,
+          protein: rawOp.protein !== undefined ? rawOp.protein.trim() : undefined,
+          carbs: rawOp.carbs !== undefined ? rawOp.carbs.trim() : undefined,
+          fiber: rawOp.fiber !== undefined ? rawOp.fiber.trim() : undefined,
+          status: rawOp.status,
+          notes: rawOp.notes !== undefined ? rawOp.notes.trim() : undefined,
+        });
+        return;
+      }
+
+      if (rawOp.op === "merge_slots") {
+        const resolvedTargets: MealPrepSlot[] = [];
+        for (const sid of rawOp.slot_ids || []) {
+          const s = slotById.get(sid);
+          if (s && !resolvedTargets.some((x) => x.id === s.id)) {
+            resolvedTargets.push(s);
+          }
+        }
+        for (const num of rawOp.slot_numbers || []) {
+          const s = slotByNumber.get(num);
+          if (s && !resolvedTargets.some((x) => x.id === s.id)) {
+            resolvedTargets.push(s);
+          }
+        }
+        if (resolvedTargets.length < 2) return;
+        resolvedTargets.sort((a, b) => a.slot_number - b.slot_number);
+        const first = resolvedTargets[0];
+        const mergedMenu =
+          rawOp.menu?.trim() ||
+          resolvedTargets.map((s) => s.menu).join(", ");
+        const numsLabel = resolvedTargets.map((s) => `#${s.slot_number}`).join(" + ");
+
+        operations.push({
+          temp_id: tempId,
+          op: "merge_slots",
+          slot_ids: resolvedTargets.map((s) => s.id),
+          label: rawOp.label?.trim() || `Gabung ${numsLabel} → ${mergedMenu}`,
+          meal_date: rawOp.meal_date
+            ? normalizeDateStr(rawOp.meal_date, first.meal_date || todayKey)
+            : first.meal_date || todayKey,
+          meal_time: rawOp.meal_time || first.meal_time,
+          menu: mergedMenu,
+          protein: rawOp.protein?.trim(),
+          carbs: rawOp.carbs?.trim(),
+          fiber: rawOp.fiber?.trim(),
+          status: rawOp.status || first.status,
+          notes: rawOp.notes?.trim(),
+        });
+        return;
+      }
+
+      if (rawOp.op === "delete_holiday") {
+        const target = rawOp.holiday_id ? holidayById.get(rawOp.holiday_id) : undefined;
+        if (!target) return;
+        operations.push({
+          temp_id: tempId,
+          op: "delete_holiday",
+          holiday_id: target.id,
+          label: rawOp.label?.trim() || `Hapus libur ${target.holiday_date} (${target.reason})`,
+        });
+      }
+    });
 
     const slots: MealPrepVoiceDraftSlot[] = validated.data.slots.map((s, idx) => ({
       temp_id: `mp-slot-${Date.now()}-${idx}`,
@@ -191,14 +359,22 @@ KEMBALIKAN HANYA JSON VALID:
 
     return {
       transcript: validated.data.transcript || rawText,
+      summary: validated.data.summary.trim() || undefined,
       slots,
       holidays,
+      operations,
       engine: "gemini",
     };
   } catch (err) {
     console.error("[MealPrep Voice Parse Error]", err);
     return {
-      ...runLocalFallbackMealPrepParser(rawText, todayKey, tomorrowKey, hasAudio),
+      ...runLocalFallbackMealPrepParser(
+        rawText,
+        todayKey,
+        tomorrowKey,
+        hasAudio,
+        existingSlots
+      ),
       warning: "AI sedang sibuk — hasil sementara dibuat oleh parser lokal.",
     };
   }
@@ -208,11 +384,12 @@ function runLocalFallbackMealPrepParser(
   rawText: string,
   todayKey: string,
   tomorrowKey: string,
-  hasAudio: boolean
+  hasAudio: boolean,
+  existingSlots: MealPrepSlot[]
 ): MealPrepParseResult {
   if (!rawText && hasAudio) {
     return {
-      transcript: "(Rekaman suara diterima — pasang GEMINI_API_KEY untuk transkrip otomatis)",
+      transcript: "(Rekaman suara diterima — AI sedang sibuk)",
       slots: [
         {
           temp_id: `mp-slot-${Date.now()}-0`,
@@ -224,13 +401,56 @@ function runLocalFallbackMealPrepParser(
         },
       ],
       holidays: [],
+      operations: [],
       engine: "local-fallback",
-      warning: "GEMINI_API_KEY belum terpasang — silakan isi teks menu secara manual.",
+      warning: "AI sedang sibuk — silakan edit manual.",
     };
   }
 
   const lower = rawText.toLowerCase();
   const targetDate = /\bbesok\b/.test(lower) ? tomorrowKey : todayKey;
+
+  // Local fallback: "hapus hari ini" or "hapus #9 #10"
+  if (/\b(hapus|buang|batalkan|delete)\b/.test(lower)) {
+    const ops: MealPrepAiOperation[] = [];
+    const numMatches = Array.from(lower.matchAll(/(?:#|nomor\s*|no\.?\s*)(\d+)/g));
+    if (numMatches.length > 0) {
+      for (const m of numMatches) {
+        const n = Number(m[1]);
+        const target = existingSlots.find((s) => s.slot_number === n);
+        if (target && !ops.some((o) => o.op === "delete_slot" && o.slot_id === target.id)) {
+          ops.push({
+            temp_id: `mp-op-${Date.now()}-${ops.length}`,
+            op: "delete_slot",
+            slot_id: target.id,
+            slot_number: target.slot_number,
+            label: `#${target.slot_number} ${target.menu}`,
+          });
+        }
+      }
+    } else if (/\bhari\s*ini\b/.test(lower)) {
+      for (const s of existingSlots.filter((x) => x.meal_date === todayKey)) {
+        ops.push({
+          temp_id: `mp-op-${Date.now()}-${ops.length}`,
+          op: "delete_slot",
+          slot_id: s.id,
+          slot_number: s.slot_number,
+          label: `#${s.slot_number} ${s.menu} (${todayKey})`,
+        });
+      }
+    }
+
+    if (ops.length > 0) {
+      return {
+        transcript: rawText,
+        summary: `Menghapus ${ops.length} menu`,
+        slots: [],
+        holidays: [],
+        operations: ops,
+        engine: "local-fallback",
+      };
+    }
+  }
 
   if (/\b(libur|off|tidak\s*masak|nggak\s*masak|ga\s*masak|skip)\b/.test(lower)) {
     return {
@@ -243,6 +463,7 @@ function runLocalFallbackMealPrepParser(
           reason: rawText,
         },
       ],
+      operations: [],
       engine: "local-fallback",
     };
   }
@@ -253,7 +474,6 @@ function runLocalFallbackMealPrepParser(
       ? "Dimasak"
       : "Belum";
 
-  // Split by Pagi / Siang / Malam if multiple mentioned
   const segments = rawText
     .split(/(?:,\s*(?=(?:pagi|siang|malam|snack)\b)|\r?\n+|;\s*)/i)
     .map((s) => s.trim())
@@ -292,6 +512,7 @@ function runLocalFallbackMealPrepParser(
     transcript: rawText,
     slots,
     holidays: [],
+    operations: [],
     engine: "local-fallback",
   };
 }

@@ -31,6 +31,7 @@ import {
   parseMealComponents,
 } from "@/lib/meal-prep/components";
 import type {
+  MealPrepAiOperation,
   MealPrepBatch,
   MealPrepHoliday,
   MealPrepSettings,
@@ -146,6 +147,8 @@ export function MealPrepWorkspace({
   const [voiceQuickText, setVoiceQuickText] = useState("");
   const [showVoiceTextBox, setShowVoiceTextBox] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [draftOps, setDraftOps] = useState<MealPrepAiOperation[]>([]);
   const [draftSlots, setDraftSlots] = useState<MealPrepVoiceDraftSlot[]>([]);
   const [draftHolidays, setDraftHolidays] = useState<MealPrepVoiceDraftHoliday[]>([]);
   const [savingDrafts, setSavingDrafts] = useState(false);
@@ -344,7 +347,7 @@ export function MealPrepWorkspace({
   const remainingCount = Math.max(0, totalQuota - usedCount);
   const progressPct = Math.min(100, Math.round((usedCount / totalQuota) * 100));
 
-  // === VOICE RECORDING & AI PARSING ===
+  // === VOICE RECORDING & AI BATCH PARSING ===
   const parseInputWithAI = async (params: {
     text?: string;
     audioBase64?: string;
@@ -358,22 +361,26 @@ export function MealPrepWorkspace({
         body: JSON.stringify({
           ...params,
           portalToken: mode === "portal" ? portalToken : undefined,
+          batchId: activeBatch?.id,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal memproses suara.");
+      if (!res.ok) throw new Error(data.error || "Gagal memproses AI.");
 
       setVoiceTranscript(data.transcript || "");
+      setAiSummary(data.summary || null);
+      setDraftOps(data.operations || []);
       setDraftSlots(data.slots || []);
       setDraftHolidays(data.holidays || []);
-      if (
-        (!data.slots || data.slots.length === 0) &&
-        (!data.holidays || data.holidays.length === 0)
-      ) {
-        showToast("Belum ada menu yang terdeteksi. Coba ucapkan lebih jelas.");
+      const total =
+        (data.operations?.length || 0) +
+        (data.slots?.length || 0) +
+        (data.holidays?.length || 0);
+      if (total === 0) {
+        showToast("Belum ada aksi atau menu terdeteksi. Coba perjelas.");
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memproses suara.");
+      showToast(err instanceof Error ? err.message : "Gagal memproses AI.");
     } finally {
       setParsingVoice(false);
     }
@@ -429,31 +436,28 @@ export function MealPrepWorkspace({
 
   const handleSaveVoiceDrafts = async () => {
     if (!activeBatch) return;
+    const total = draftOps.length + draftSlots.length + draftHolidays.length;
+    if (total === 0) return;
+
     setSavingDrafts(true);
     try {
-      if (draftSlots.length > 0) {
-        await runAction({
-          action: "add_slots",
-          batch_id: activeBatch.id,
-          slots: draftSlots,
-        });
-      }
-      if (draftHolidays.length > 0) {
-        await runAction({
-          action: "add_holidays",
-          batch_id: activeBatch.id,
-          holidays: draftHolidays,
-        });
-      }
-      const totalAdded = draftSlots.length + draftHolidays.length;
+      await runAction({
+        action: "apply_ai_plan",
+        batch_id: activeBatch.id,
+        operations: draftOps,
+        slots: draftSlots,
+        holidays: draftHolidays,
+      });
+      setDraftOps([]);
       setDraftSlots([]);
       setDraftHolidays([]);
       setVoiceTranscript(null);
+      setAiSummary(null);
       setVoiceQuickText("");
       setShowVoiceTextBox(false);
-      showToast(`Berhasil menyimpan ${totalAdded} item ke ${activeBatch.name}!`);
+      showToast(`Selesai! ${total} perubahan diterapkan ke ${activeBatch.name}.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal menyimpan.");
+      showToast(err instanceof Error ? err.message : "Gagal menerapkan.");
     } finally {
       setSavingDrafts(false);
     }
@@ -982,15 +986,19 @@ export function MealPrepWorkspace({
           </div>
         )}
 
-        {/* Secondary minimalist row: Type free-form AI or Log Holiday */}
+        {/* Secondary minimalist row: AI Batch Tidy or Log Holiday */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs">
           <button
             type="button"
             onClick={() => setShowVoiceTextBox((v) => !v)}
-            className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-            <span>{showVoiceTextBox ? "Tutup ketik cepat AI" : "Atau ketik bebas (AI pilahkan)"}</span>
+            <span>
+              {showVoiceTextBox
+                ? "Tutup Asisten AI"
+                : "Rapikan / Hapus Banyak pakai AI"}
+            </span>
           </button>
 
           <button
@@ -1007,41 +1015,65 @@ export function MealPrepWorkspace({
           </button>
         </div>
 
-        {/* Optional Free-Form AI Text Input */}
+        {/* AI Batch Tidy / Quick Command Box */}
         {showVoiceTextBox && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!voiceQuickText.trim() || parsingVoice) return;
-              await parseInputWithAI({ text: voiceQuickText.trim() });
-            }}
-            className="flex gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
-          >
-            <input
-              type="text"
-              value={voiceQuickText}
-              onChange={(e) => setVoiceQuickText(e.target.value)}
-              placeholder="Contoh: besok siang ayam panggang tumis buncis, malam sup jahe brokoli"
-              className="flex-1 bg-transparent px-2.5 py-1.5 text-xs focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={parsingVoice || !voiceQuickText.trim()}
-              className="rounded-xl bg-[var(--accent-solid)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-solid-fg)] disabled:opacity-40 cursor-pointer"
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Hapus menu hari ini dulu",
+                "Gabung menu tanggal sama hari ini",
+                "Tandai semua hari ini Terkirim",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={parsingVoice}
+                  onClick={() => {
+                    setVoiceQuickText(preset);
+                    parseInputWithAI({ text: preset });
+                  }}
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] cursor-pointer disabled:opacity-50"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!voiceQuickText.trim() || parsingVoice) return;
+                await parseInputWithAI({ text: voiceQuickText.trim() });
+              }}
+              className="flex gap-2"
             >
-              Rapikan
-            </button>
-          </form>
+              <input
+                type="text"
+                value={voiceQuickText}
+                onChange={(e) => setVoiceQuickText(e.target.value)}
+                placeholder="Contoh: hapus #9 sama #10, atau gabung #9 dan #10 jadi 1 menu"
+                className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={parsingVoice || !voiceQuickText.trim()}
+                className="rounded-xl bg-[var(--accent-solid)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-solid-fg)] disabled:opacity-40 cursor-pointer"
+              >
+                Proses AI
+              </button>
+            </form>
+          </div>
         )}
       </div>
 
-      {/* AI VOICE / TEXT PREVIEW STAGING CARD */}
-      {(draftSlots.length > 0 || draftHolidays.length > 0) && (
+      {/* AI VOICE / BATCH OPERATION PREVIEW STAGING CARD */}
+      {(draftOps.length > 0 || draftSlots.length > 0 || draftHolidays.length > 0) && (
         <div className="rounded-2xl border-2 border-emerald-500/40 bg-[var(--bg-surface)] p-4 space-y-3 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <Sparkles className="h-4 w-4" />
-              <span>Cek Hasil Suara / AI ({draftSlots.length + draftHolidays.length} item)</span>
+              <span>
+                Cek Rencana AI ({draftOps.length + draftSlots.length + draftHolidays.length} perubahan)
+              </span>
             </div>
             <div className="flex items-center gap-2">
               {draftSlots.length >= 2 && (
@@ -1056,9 +1088,11 @@ export function MealPrepWorkspace({
               <button
                 type="button"
                 onClick={() => {
+                  setDraftOps([]);
                   setDraftSlots([]);
                   setDraftHolidays([]);
                   setVoiceTranscript(null);
+                  setAiSummary(null);
                 }}
                 className="text-xs text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
               >
@@ -1067,9 +1101,66 @@ export function MealPrepWorkspace({
             </div>
           </div>
 
+          {aiSummary && (
+            <p className="text-xs font-medium text-[var(--text-primary)]">
+              {aiSummary}
+            </p>
+          )}
+
           {voiceTranscript && (
             <div className="rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)] italic">
               &ldquo;{voiceTranscript}&rdquo;
+            </div>
+          )}
+
+          {/* Planned Batch Operations */}
+          {draftOps.length > 0 && (
+            <div className="space-y-2">
+              {draftOps.map((op) => {
+                const isDelete =
+                  op.op === "delete_slot" || op.op === "delete_holiday";
+                const isMerge = op.op === "merge_slots";
+                const badgeText =
+                  op.op === "delete_slot"
+                    ? "Hapus"
+                    : op.op === "delete_holiday"
+                      ? "Hapus Libur"
+                      : isMerge
+                        ? "Gabung"
+                        : "Ubah";
+                const boxClass = isDelete
+                  ? "border-rose-500/30 bg-rose-500/8 text-rose-700 dark:text-rose-300"
+                  : isMerge
+                    ? "border-indigo-500/30 bg-indigo-500/8 text-indigo-700 dark:text-indigo-300"
+                    : "border-amber-500/30 bg-amber-500/8 text-amber-700 dark:text-amber-300";
+                return (
+                  <div
+                    key={op.temp_id}
+                    className={cn(
+                      "rounded-xl border px-3 py-2 flex items-start justify-between gap-2 text-xs",
+                      boxClass
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold uppercase text-[10px] mr-1.5">
+                        [{badgeText}]
+                      </span>
+                      <span className="font-medium">{op.label}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftOps((prev) =>
+                          prev.filter((x) => x.temp_id !== op.temp_id)
+                        )
+                      }
+                      className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -1264,7 +1355,11 @@ export function MealPrepWorkspace({
             ) : (
               <Check className="h-4 w-4" />
             )}
-            <span>Simpan ke Daftar</span>
+            <span>
+              {draftOps.length > 0
+                ? `Jalankan ${draftOps.length + draftSlots.length + draftHolidays.length} Perubahan`
+                : "Simpan ke Daftar"}
+            </span>
           </button>
         </div>
       )}

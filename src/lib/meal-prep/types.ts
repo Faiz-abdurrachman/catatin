@@ -68,10 +68,57 @@ export interface MealPrepVoiceDraftHoliday {
   reason: string;
 }
 
+export type MealPrepAiOperation =
+  | {
+      temp_id: string;
+      op: "delete_slot";
+      slot_id: string;
+      slot_number?: number;
+      label: string;
+      reason?: string;
+    }
+  | {
+      temp_id: string;
+      op: "update_slot";
+      slot_id: string;
+      slot_number?: number;
+      label: string;
+      meal_date?: string;
+      meal_time?: MealTime;
+      menu?: string;
+      protein?: string;
+      carbs?: string;
+      fiber?: string;
+      status?: MealStatus;
+      notes?: string;
+    }
+  | {
+      temp_id: string;
+      op: "merge_slots";
+      slot_ids: string[];
+      label: string;
+      meal_date?: string;
+      meal_time?: MealTime;
+      menu: string;
+      protein?: string;
+      carbs?: string;
+      fiber?: string;
+      status?: MealStatus;
+      notes?: string;
+    }
+  | {
+      temp_id: string;
+      op: "delete_holiday";
+      holiday_id: string;
+      label: string;
+    };
+
 export interface MealPrepParseResult {
   transcript: string;
+  summary?: string;
   slots: MealPrepVoiceDraftSlot[];
   holidays: MealPrepVoiceDraftHoliday[];
+  operations: MealPrepAiOperation[];
   engine: "gemini" | "local-fallback";
   warning?: string;
 }

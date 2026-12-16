@@ -25,6 +25,7 @@ import {
   parseMealComponents,
 } from "@/lib/meal-prep/components";
 import type {
+  MealPrepAiOperation,
   MealPrepBatch,
   MealPrepHoliday,
   MealPrepSlot,
@@ -160,6 +161,8 @@ export function PinkMealPrepPortal({
   const [showVoiceText, setShowVoiceText] = useState(false);
   const [voiceQuickText, setVoiceQuickText] = useState("");
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [draftOps, setDraftOps] = useState<MealPrepAiOperation[]>([]);
   const [draftSlots, setDraftSlots] = useState<MealPrepVoiceDraftSlot[]>([]);
   const [draftHolidays, setDraftHolidays] = useState<
     MealPrepVoiceDraftHoliday[]
@@ -296,7 +299,7 @@ export function PinkMealPrepPortal({
   const remainingCount = Math.max(0, totalQuota - usedCount);
   const progressPct = Math.min(100, Math.round((usedCount / totalQuota) * 100));
 
-  // === VOICE INPUT & GEMINI PARSER (24kbps Opus Android-First) ===
+  // === VOICE INPUT & AI BATCH ASSISTANT (24kbps Opus Android-First) ===
   const parseWithAI = async (params: {
     text?: string;
     audioBase64?: string;
@@ -307,21 +310,28 @@ export function PinkMealPrepPortal({
       const res = await fetch("/api/meal-prep/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...params, portalToken }),
+        body: JSON.stringify({
+          ...params,
+          portalToken,
+          batchId: activeBatch?.id,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal memproses suara.");
+      if (!res.ok) throw new Error(data.error || "Gagal memproses AI.");
       setVoiceTranscript(data.transcript || "");
+      setAiSummary(data.summary || null);
+      setDraftOps(data.operations || []);
       setDraftSlots(data.slots || []);
       setDraftHolidays(data.holidays || []);
-      if (
-        (!data.slots || data.slots.length === 0) &&
-        (!data.holidays || data.holidays.length === 0)
-      ) {
-        showToast("Belum ada menu terdeteksi — coba ucapkan sedikit lebih jelas.");
+      const totalDetected =
+        (data.operations?.length || 0) +
+        (data.slots?.length || 0) +
+        (data.holidays?.length || 0);
+      if (totalDetected === 0) {
+        showToast("Belum ada aksi atau menu terdeteksi — coba perjelas ya.");
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memproses suara.");
+      showToast(err instanceof Error ? err.message : "Gagal memproses AI.");
     } finally {
       setParsingVoice(false);
     }
@@ -383,31 +393,28 @@ export function PinkMealPrepPortal({
 
   const handleSaveDrafts = async () => {
     if (!activeBatch) return;
+    const total = draftOps.length + draftSlots.length + draftHolidays.length;
+    if (total === 0) return;
+
     setSavingDrafts(true);
     try {
-      if (draftSlots.length > 0) {
-        await runAction({
-          action: "add_slots",
-          batch_id: activeBatch.id,
-          slots: draftSlots,
-        });
-      }
-      if (draftHolidays.length > 0) {
-        await runAction({
-          action: "add_holidays",
-          batch_id: activeBatch.id,
-          holidays: draftHolidays,
-        });
-      }
-      const total = draftSlots.length + draftHolidays.length;
+      await runAction({
+        action: "apply_ai_plan",
+        batch_id: activeBatch.id,
+        operations: draftOps,
+        slots: draftSlots,
+        holidays: draftHolidays,
+      });
+      setDraftOps([]);
       setDraftSlots([]);
       setDraftHolidays([]);
       setVoiceTranscript(null);
+      setAiSummary(null);
       setVoiceQuickText("");
       setShowVoiceText(false);
-      showToast(`Tersimpan ${total} catatan ke ${activeBatch.name}!`);
+      showToast(`Selesai! ${total} perubahan diterapkan ke ${activeBatch.name}.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal menyimpan.");
+      showToast(err instanceof Error ? err.message : "Gagal menerapkan.");
     } finally {
       setSavingDrafts(false);
     }
@@ -623,7 +630,9 @@ export function PinkMealPrepPortal({
     );
   }
 
-  const hasDrafts = draftSlots.length > 0 || draftHolidays.length > 0;
+  const totalPlannedChanges =
+    draftOps.length + draftSlots.length + draftHolidays.length;
+  const hasDrafts = totalPlannedChanges > 0;
 
   return (
     <div className="pink-liquid-portal min-h-screen">
@@ -783,27 +792,67 @@ export function PinkMealPrepPortal({
               </div>
             )}
 
-            {/* Subtle Optional AI Text Input */}
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={() => setShowVoiceText((v) => !v)}
-                className="text-[11px] font-medium text-[#9e6f88] hover:text-[#9d174d] py-1 cursor-pointer"
-              >
-                {showVoiceText ? "Tutup ketik cepat" : "Atau ketik cepat pakai AI"}
-              </button>
-            </div>
+            {/* Crisp AI Batch Tidy Button (Delete / Merge / Multi-Edit / Quick Text) */}
+            <button
+              type="button"
+              onClick={() => setShowVoiceText((v) => !v)}
+              className="pink-badge-soft pink-jelly-tap w-full inline-flex items-center justify-center gap-1.5 rounded-full py-2 px-3 text-xs font-semibold cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#ec4899] shrink-0" />
+              <span>
+                {showVoiceText
+                  ? "Tutup Asisten AI"
+                  : "Rapikan / Hapus Banyak pakai AI"}
+              </span>
+            </button>
 
             {showVoiceText && (
               <div className="pink-liquid-subcard p-3 space-y-2.5 pink-sheet-in">
+                <div className="text-[11px] text-[#6e425a] leading-relaxed">
+                  Bisa ketik atau tekan{" "}
+                  <strong className="text-[#9d174d]">Input Suara</strong> di atas
+                  buat hapus beberapa menu, gabung slot, atau ubah status sekaligus.
+                </div>
+
+                {/* 1-tap Android Quick Command Chips */}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Hapus menu hari ini dulu",
+                    "Gabung menu tanggal sama hari ini",
+                    "Tandai semua hari ini Terkirim",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={parsingVoice}
+                      onClick={() => {
+                        setVoiceQuickText(preset);
+                        parseWithAI({ text: preset });
+                      }}
+                      className="rounded-full bg-white/90 border border-pink-200/80 px-2.5 py-1 text-[10.5px] font-medium text-[#831843] active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
                 <textarea
                   rows={2}
                   value={voiceQuickText}
                   onChange={(e) => setVoiceQuickText(e.target.value)}
-                  placeholder="Contoh: 18 Des siang ayam teriyaki, malam salmon mentai, 19 Des libur"
-                  className="pink-glass-input w-full px-3.5 py-2.5 text-sm placeholder:text-[#9e6f88] resize-none"
+                  placeholder="Contoh: hapus nomor 9 sama 10 dulu, atau gabung #9 dan #10 jadi 1 menu"
+                  className="pink-glass-input w-full px-3.5 py-2 text-xs sm:text-sm placeholder:text-[#9e6f88] resize-none"
                 />
-                <div className="flex justify-end">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={parsingVoice || recording}
+                    onClick={startVoiceRecording}
+                    className="pink-jelly-btn-glass pink-jelly-tap inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#9d174d] cursor-pointer disabled:opacity-50"
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                    Ucapkan
+                  </button>
                   <button
                     type="button"
                     disabled={parsingVoice || !voiceQuickText.trim()}
@@ -817,37 +866,41 @@ export function PinkMealPrepPortal({
                     ) : (
                       <Sparkles className="h-3.5 w-3.5" />
                     )}
-                    Rapikan Otomatis
+                    Proses AI
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* VOICE / AI PREVIEW DRAFT */}
+          {/* UNIFIED AI PREVIEW CONFIRMATION CARD (Safe preview before delete / merge / update / add!) */}
           {hasDrafts && (
             <div className="pink-liquid-subcard p-4 space-y-3 border-[#ec4899]/40 pink-sheet-in">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-[#9d174d] flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-[#ec4899]" />
-                  Cek dulu sebelum disimpan
+                <div className="text-xs font-semibold text-[#9d174d] flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="h-3.5 w-3.5 text-[#ec4899] shrink-0" />
+                  <span className="truncate">
+                    Cek {totalPlannedChanges} rencana perubahan
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {draftSlots.length >= 2 && (
                     <button
                       type="button"
                       onClick={handleMergeDraftsIntoOne}
                       className="pink-badge-soft rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold cursor-pointer"
                     >
-                      Gabung jadi 1 menu
+                      Gabung jadi 1
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => {
+                      setDraftOps([]);
                       setDraftSlots([]);
                       setDraftHolidays([]);
                       setVoiceTranscript(null);
+                      setAiSummary(null);
                     }}
                     className="text-[11px] font-medium text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
                   >
@@ -856,6 +909,12 @@ export function PinkMealPrepPortal({
                 </div>
               </div>
 
+              {aiSummary && (
+                <p className="text-xs font-medium text-[#2b1120]">
+                  {aiSummary}
+                </p>
+              )}
+
               {voiceTranscript && (
                 <p className="rounded-xl bg-white/80 px-3 py-2 text-xs text-[#6e425a] italic">
                   &ldquo;{voiceTranscript}&rdquo;
@@ -863,11 +922,104 @@ export function PinkMealPrepPortal({
               )}
 
               <div className="space-y-2">
+                {/* Planned Batch Operations (Delete / Merge / Update / Delete Holiday) */}
+                {draftOps.map((op) => {
+                  const isDelete =
+                    op.op === "delete_slot" || op.op === "delete_holiday";
+                  const isMerge = op.op === "merge_slots";
+                  const badgeText =
+                    op.op === "delete_slot"
+                      ? "Hapus"
+                      : op.op === "delete_holiday"
+                        ? "Hapus Libur"
+                        : isMerge
+                          ? "Gabung"
+                          : "Ubah";
+                  const cardClass = isDelete
+                    ? "bg-rose-50/90 border-rose-200/80 text-rose-950"
+                    : isMerge
+                      ? "bg-fuchsia-50/90 border-fuchsia-200/80 text-[#2b1120]"
+                      : "bg-amber-50/90 border-amber-200/80 text-amber-950";
+                  const badgeClass = isDelete
+                    ? "bg-rose-600 text-white"
+                    : isMerge
+                      ? "bg-[#db2777] text-white"
+                      : "bg-amber-600 text-white";
+
+                  return (
+                    <div
+                      key={op.temp_id}
+                      className={cn(
+                        "rounded-2xl border px-3 py-2.5 flex items-start justify-between gap-2 text-xs",
+                        cardClass
+                      )}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                              badgeClass
+                            )}
+                          >
+                            {badgeText}
+                          </span>
+                          <span className="font-semibold leading-snug">
+                            {op.label}
+                          </span>
+                        </div>
+                        {op.op === "merge_slots" &&
+                          (op.protein || op.carbs || op.fiber) && (
+                            <div className="text-[11px] text-[#6e425a]">
+                              {[
+                                op.protein && `Protein: ${op.protein}`,
+                                op.carbs && `Karbo: ${op.carbs}`,
+                                op.fiber && `Serat: ${op.fiber}`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          )}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Batalkan aksi ini"
+                        onClick={() =>
+                          setDraftOps((prev) =>
+                            prev.filter((x) => x.temp_id !== op.temp_id)
+                          )
+                        }
+                        className="rounded-full p-1 text-current/60 hover:text-current shrink-0 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {/* Planned New Meal Slots */}
                 {draftSlots.map((d, idx) => (
                   <div
                     key={idx}
                     className="rounded-2xl bg-white/90 border border-pink-100 p-3 space-y-2"
                   >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="pink-badge-soft rounded-full px-2 py-0.5 text-[10px] font-bold uppercase">
+                        Tambah Menu
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Hapus draft"
+                        onClick={() =>
+                          setDraftSlots((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="rounded-full p-1 text-[#9e6f88] hover:text-[#be123c] cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
@@ -901,33 +1053,19 @@ export function PinkMealPrepPortal({
                         ))}
                       </select>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={d.menu}
-                        placeholder="Nama menu lengkap"
-                        onChange={(e) =>
-                          setDraftSlots((prev) =>
-                            prev.map((x, i) =>
-                              i === idx ? { ...x, menu: e.target.value } : x
-                            )
+                    <input
+                      type="text"
+                      value={d.menu}
+                      placeholder="Nama menu lengkap"
+                      onChange={(e) =>
+                        setDraftSlots((prev) =>
+                          prev.map((x, i) =>
+                            i === idx ? { ...x, menu: e.target.value } : x
                           )
-                        }
-                        className="pink-glass-input flex-1 px-3 py-2 text-sm font-medium"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Hapus draft"
-                        onClick={() =>
-                          setDraftSlots((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
-                        }
-                        className="rounded-full p-2 text-[#9e6f88] hover:text-[#be123c] cursor-pointer"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
+                        )
+                      }
+                      className="pink-glass-input w-full px-3 py-2 text-sm font-medium"
+                    />
                     <div className="grid grid-cols-3 gap-1.5">
                       <input
                         type="text"
@@ -972,6 +1110,7 @@ export function PinkMealPrepPortal({
                   </div>
                 ))}
 
+                {/* Planned New Holidays */}
                 {draftHolidays.map((h, idx) => (
                   <div
                     key={`h-${idx}`}
@@ -1007,7 +1146,9 @@ export function PinkMealPrepPortal({
                 ) : (
                   <Check className="h-4 w-4" />
                 )}
-                Simpan ke {activeBatch?.name}
+                {draftOps.length > 0
+                  ? `Jalankan ${totalPlannedChanges} Perubahan`
+                  : `Simpan ke ${activeBatch?.name}`}
               </button>
             </div>
           )}
