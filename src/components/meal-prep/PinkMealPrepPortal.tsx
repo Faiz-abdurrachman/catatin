@@ -19,6 +19,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceRecorder, normalizeRecordedMime } from "@/lib/media/audio";
 import { blobToDataUrl, extractBase64FromDataUrl } from "@/lib/media/base64";
+import {
+  composeMenuName,
+  hasMealComponents,
+  parseMealComponents,
+} from "@/lib/meal-prep/components";
 import type {
   MealPrepBatch,
   MealPrepHoliday,
@@ -173,6 +178,9 @@ export function PinkMealPrepPortal({
   const [formTime, setFormTime] = useState<MealTime>("Siang");
   const [formMenu, setFormMenu] = useState("");
   const [formStatus, setFormStatus] = useState<MealStatus>("Belum");
+  const [formProtein, setFormProtein] = useState("");
+  const [formCarbs, setFormCarbs] = useState("");
+  const [formFiber, setFormFiber] = useState("");
   const [formNotes, setFormNotes] = useState("");
   const [submittingManual, setSubmittingManual] = useState(false);
 
@@ -405,31 +413,70 @@ export function PinkMealPrepPortal({
     }
   };
 
+  const handleMergeDraftsIntoOne = () => {
+    if (draftSlots.length < 2) return;
+    const first = draftSlots[0];
+    const joinUnique = (vals: Array<string | undefined>) =>
+      Array.from(
+        new Set(
+          vals
+            .map((v) => (v || "").trim())
+            .filter(Boolean)
+        )
+      ).join(", ");
+    setDraftSlots([
+      {
+        ...first,
+        menu: joinUnique(draftSlots.map((d) => d.menu)),
+        protein: joinUnique(draftSlots.map((d) => d.protein)),
+        carbs: joinUnique(draftSlots.map((d) => d.carbs)),
+        fiber: joinUnique(draftSlots.map((d) => d.fiber)),
+        notes: joinUnique(draftSlots.map((d) => d.notes)),
+      },
+    ]);
+    showToast("Digabung menjadi 1 menu utuh.");
+  };
+
   // === SLOT ACTIONS (Optimistic UI) ===
   const openManualAdd = () => {
     setEditingSlotId(null);
     setFormDate(todayKey);
     setFormTime("Siang");
     setFormMenu("");
+    setFormProtein("");
+    setFormCarbs("");
+    setFormFiber("");
     setFormStatus("Belum");
     setFormNotes("");
     setManualOpen(true);
   };
 
   const openEditSlot = (slot: MealPrepSlot) => {
+    const parsed = parseMealComponents(slot.notes);
     setDetailSlotId(null);
     setEditingSlotId(slot.id);
     setFormDate(slot.meal_date || todayKey);
     setFormTime(slot.meal_time);
     setFormMenu(slot.menu);
+    setFormProtein(parsed.protein);
+    setFormCarbs(parsed.carbs);
+    setFormFiber(parsed.fiber);
     setFormStatus(slot.status);
-    setFormNotes(slot.notes || "");
+    setFormNotes(parsed.plainNotes);
     setManualOpen(true);
   };
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBatch || !formMenu.trim()) return;
+    const finalMenu = composeMenuName(formMenu, {
+      protein: formProtein,
+      carbs: formCarbs,
+      fiber: formFiber,
+    });
+    if (!activeBatch || !finalMenu) {
+      showToast("Isi minimal Nama Menu atau salah satu dari Protein / Karbo / Serat.");
+      return;
+    }
     setSubmittingManual(true);
     try {
       if (editingSlotId) {
@@ -439,7 +486,10 @@ export function PinkMealPrepPortal({
             slot_id: editingSlotId,
             meal_date: formDate,
             meal_time: formTime,
-            menu: formMenu.trim(),
+            menu: finalMenu,
+            protein: formProtein.trim(),
+            carbs: formCarbs.trim(),
+            fiber: formFiber.trim(),
             status: formStatus,
             is_done: formStatus === "Terkirim",
             notes: formNotes.trim(),
@@ -455,7 +505,10 @@ export function PinkMealPrepPortal({
               {
                 meal_date: formDate,
                 meal_time: formTime,
-                menu: formMenu.trim(),
+                menu: finalMenu,
+                protein: formProtein.trim(),
+                carbs: formCarbs.trim(),
+                fiber: formFiber.trim(),
                 status: formStatus,
                 is_done: formStatus === "Terkirim",
                 notes: formNotes.trim(),
@@ -779,17 +832,28 @@ export function PinkMealPrepPortal({
                   <Sparkles className="h-3.5 w-3.5 text-[#ec4899]" />
                   Cek dulu sebelum disimpan
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftSlots([]);
-                    setDraftHolidays([]);
-                    setVoiceTranscript(null);
-                  }}
-                  className="text-[11px] font-medium text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
-                >
-                  Batal
-                </button>
+                <div className="flex items-center gap-2">
+                  {draftSlots.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={handleMergeDraftsIntoOne}
+                      className="pink-badge-soft rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold cursor-pointer"
+                    >
+                      Gabung jadi 1 menu
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftSlots([]);
+                      setDraftHolidays([]);
+                      setVoiceTranscript(null);
+                    }}
+                    className="text-[11px] font-medium text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                </div>
               </div>
 
               {voiceTranscript && (
@@ -802,7 +866,7 @@ export function PinkMealPrepPortal({
                 {draftSlots.map((d, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl bg-white/85 border border-pink-100 p-3 space-y-2"
+                    className="rounded-2xl bg-white/90 border border-pink-100 p-3 space-y-2"
                   >
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -841,6 +905,7 @@ export function PinkMealPrepPortal({
                       <input
                         type="text"
                         value={d.menu}
+                        placeholder="Nama menu lengkap"
                         onChange={(e) =>
                           setDraftSlots((prev) =>
                             prev.map((x, i) =>
@@ -862,6 +927,47 @@ export function PinkMealPrepPortal({
                       >
                         <X className="h-4 w-4" />
                       </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <input
+                        type="text"
+                        value={d.protein || ""}
+                        placeholder="Protein"
+                        onChange={(e) =>
+                          setDraftSlots((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, protein: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="pink-glass-input px-2.5 py-1.5 text-[11px] placeholder:text-[#9e6f88]"
+                      />
+                      <input
+                        type="text"
+                        value={d.carbs || ""}
+                        placeholder="Karbo"
+                        onChange={(e) =>
+                          setDraftSlots((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, carbs: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="pink-glass-input px-2.5 py-1.5 text-[11px] placeholder:text-[#9e6f88]"
+                      />
+                      <input
+                        type="text"
+                        value={d.fiber || ""}
+                        placeholder="Serat/Sayur"
+                        onChange={(e) =>
+                          setDraftSlots((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, fiber: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="pink-glass-input px-2.5 py-1.5 text-[11px] placeholder:text-[#9e6f88]"
+                      />
                     </div>
                   </div>
                 ))}
@@ -1096,15 +1202,18 @@ export function PinkMealPrepPortal({
         )}
       </main>
 
-      {/* DETAIL BOTTOM SHEET — Full Menu Info + Audit Log (Siapa & Kapan Ditambah/Diubah) */}
-      {detailSlot && (
+      {/* DETAIL BOTTOM SHEET — Full Menu Info + Komponen Gizi + Audit Log */}
+      {detailSlot && (() => {
+        const comps = parseMealComponents(detailSlot.notes);
+        const showComps = hasMealComponents(comps);
+        return (
         <div
           className="fixed inset-0 z-50 bg-[#2b1120]/35 flex items-end sm:items-center justify-center p-3 sm:p-4"
           onClick={() => setDetailSlotId(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pink-liquid-sheet pink-sheet-in w-full max-w-md p-5 space-y-4"
+            className="pink-liquid-sheet pink-sheet-in w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4"
           >
             {/* Sheet Header */}
             <div className="flex items-center justify-between gap-2">
@@ -1126,17 +1235,52 @@ export function PinkMealPrepPortal({
               </button>
             </div>
 
-            {/* Full Menu Name & Notes */}
+            {/* Full Menu Name & Plain Notes */}
             <div className="space-y-1">
               <h3 className="text-lg font-semibold leading-snug text-[#2b1120]">
                 {detailSlot.menu}
               </h3>
-              {detailSlot.notes && (
+              {comps.plainNotes && (
                 <p className="text-xs text-[#6e425a] leading-relaxed">
-                  Catatan: {detailSlot.notes}
+                  Catatan: {comps.plainNotes}
                 </p>
               )}
             </div>
+
+            {/* Optional Nutrition Components (Protein / Karbohidrat / Serat) */}
+            {showComps && (
+              <div className="pink-liquid-subcard px-3.5 py-2.5 space-y-1.5 text-xs">
+                <div className="text-[10.5px] font-semibold text-[#9d174d]">
+                  Komponen Menu
+                </div>
+                <div className="space-y-1">
+                  {comps.protein && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[#6e425a] shrink-0">Protein</span>
+                      <span className="font-semibold text-[#2b1120] text-right">
+                        {comps.protein}
+                      </span>
+                    </div>
+                  )}
+                  {comps.carbs && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[#6e425a] shrink-0">Karbohidrat</span>
+                      <span className="font-semibold text-[#2b1120] text-right">
+                        {comps.carbs}
+                      </span>
+                    </div>
+                  )}
+                  {comps.fiber && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[#6e425a] shrink-0">Serat / Sayur</span>
+                      <span className="font-semibold text-[#2b1120] text-right">
+                        {comps.fiber}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Schedule Grid */}
             <div className="grid grid-cols-2 gap-2">
@@ -1235,7 +1379,8 @@ export function PinkMealPrepPortal({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* MODAL: MANUAL ADD / EDIT MENU (Only mounted when open) */}
       {manualOpen && (
@@ -1246,7 +1391,7 @@ export function PinkMealPrepPortal({
           <form
             onSubmit={handleManualSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="pink-liquid-sheet pink-sheet-in w-full max-w-md p-5 space-y-4"
+            className="pink-liquid-sheet pink-sheet-in w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[#2b1120]">
@@ -1295,17 +1440,61 @@ export function PinkMealPrepPortal({
 
             <div>
               <label className="text-[11px] font-semibold text-[#6e425a]">
-                Menu Makanan
+                Nama Menu <span className="font-normal text-[#9e6f88]">(boleh kosong kalau isi rincian di bawah)</span>
               </label>
               <input
                 type="text"
-                required
                 autoFocus
                 value={formMenu}
                 onChange={(e) => setFormMenu(e.target.value)}
-                placeholder="Contoh: Ayam woku + nasi merah + brokoli"
-                className="pink-glass-input mt-1 w-full px-3.5 py-2.5 text-sm"
+                placeholder="Contoh: Bihun rawon, singkong ayam"
+                className="pink-glass-input mt-1 w-full px-3.5 py-2 text-sm"
               />
+            </div>
+
+            {/* Optional Nutrition Components — none required! */}
+            <div className="pink-liquid-subcard p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-[#9d174d]">
+                Rincian Menu <span className="font-normal text-[#9e6f88]">(opsional, tidak wajib isi semua)</span>
+              </div>
+              <div className="space-y-2">
+                <div>
+                  <label className="text-[10.5px] font-medium text-[#6e425a]">
+                    Protein
+                  </label>
+                  <input
+                    type="text"
+                    value={formProtein}
+                    onChange={(e) => setFormProtein(e.target.value)}
+                    placeholder="Misal: Dada ayam, rawon, tempe, telur"
+                    className="pink-glass-input mt-0.5 w-full px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-medium text-[#6e425a]">
+                    Karbohidrat
+                  </label>
+                  <input
+                    type="text"
+                    value={formCarbs}
+                    onChange={(e) => setFormCarbs(e.target.value)}
+                    placeholder="Misal: Nasi merah, bihun, singkong, talas"
+                    className="pink-glass-input mt-0.5 w-full px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-medium text-[#6e425a]">
+                    Serat / Sayur
+                  </label>
+                  <input
+                    type="text"
+                    value={formFiber}
+                    onChange={(e) => setFormFiber(e.target.value)}
+                    placeholder="Misal: Brokoli kukus, selada air, lalapan"
+                    className="pink-glass-input mt-0.5 w-full px-3 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
             </div>
 
             <div>

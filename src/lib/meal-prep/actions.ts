@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { composeMenuName, serializeMealComponents } from "./components";
 import {
   fetchMealPrepWorkspace,
   generateShareToken,
@@ -38,21 +39,49 @@ export async function executeMealPrepAction(params: {
 
       let nextNo = await getNextSlotNumber(supabase, batchId);
       const rows = rawSlots
-        .filter((s) => String(s.menu || "").trim())
-        .map((s) => ({
-          user_id: userId,
-          batch_id: batchId,
-          slot_number: nextNo++,
-          meal_date: s.meal_date ? String(s.meal_date).slice(0, 10) : null,
-          meal_time: sanitizeTime(s.meal_time),
-          menu: String(s.menu).trim(),
-          status: sanitizeStatus(s.status),
-          is_done: Boolean(s.is_done),
-          notes: String(s.notes || "").trim(),
-          created_by: actor,
-        }));
+        .map((s) => {
+          const protein = String(s.protein || "").trim();
+          const carbs = String(s.carbs || "").trim();
+          const fiber = String(s.fiber || "").trim();
+          const menu = composeMenuName(String(s.menu || ""), {
+            protein,
+            carbs,
+            fiber,
+          });
+          const hasCompFields =
+            s.protein !== undefined ||
+            s.carbs !== undefined ||
+            s.fiber !== undefined;
+          const notes = hasCompFields
+            ? serializeMealComponents({
+                protein,
+                carbs,
+                fiber,
+                plainNotes: String(s.notes || ""),
+              })
+            : String(s.notes || "").trim();
 
-      if (rows.length === 0) throw new Error("Nama menu tidak boleh kosong.");
+          return {
+            user_id: userId,
+            batch_id: batchId,
+            slot_number: nextNo,
+            meal_date: s.meal_date ? String(s.meal_date).slice(0, 10) : null,
+            meal_time: sanitizeTime(s.meal_time),
+            menu,
+            status: sanitizeStatus(s.status),
+            is_done: Boolean(s.is_done) || sanitizeStatus(s.status) === "Terkirim",
+            notes,
+            created_by: actor,
+          };
+        })
+        .filter((r) => Boolean(r.menu))
+        .map((r) => ({ ...r, slot_number: nextNo++ }));
+
+      if (rows.length === 0) {
+        throw new Error(
+          "Isi minimal Nama Menu atau salah satu dari Protein / Karbohidrat / Serat."
+        );
+      }
       const { error } = await supabase.from("meal_prep_slots").insert(rows);
       if (error) throw new Error(error.message);
       break;
@@ -69,10 +98,34 @@ export async function executeMealPrepAction(params: {
         patch.meal_date = body.meal_date ? String(body.meal_date).slice(0, 10) : null;
       }
       if (body.meal_time !== undefined) patch.meal_time = sanitizeTime(body.meal_time);
-      if (body.menu !== undefined) patch.menu = String(body.menu).trim();
+
+      const hasCompFields =
+        body.protein !== undefined ||
+        body.carbs !== undefined ||
+        body.fiber !== undefined;
+      if (body.menu !== undefined || hasCompFields) {
+        const composed = composeMenuName(
+          body.menu !== undefined ? String(body.menu) : "",
+          {
+            protein: String(body.protein || ""),
+            carbs: String(body.carbs || ""),
+            fiber: String(body.fiber || ""),
+          }
+        );
+        if (composed) patch.menu = composed;
+      }
       if (body.status !== undefined) patch.status = sanitizeStatus(body.status);
       if (body.is_done !== undefined) patch.is_done = Boolean(body.is_done);
-      if (body.notes !== undefined) patch.notes = String(body.notes).trim();
+      if (hasCompFields) {
+        patch.notes = serializeMealComponents({
+          protein: String(body.protein || ""),
+          carbs: String(body.carbs || ""),
+          fiber: String(body.fiber || ""),
+          plainNotes: String(body.notes || ""),
+        });
+      } else if (body.notes !== undefined) {
+        patch.notes = String(body.notes).trim();
+      }
 
       const { error } = await supabase
         .from("meal_prep_slots")

@@ -18,6 +18,9 @@ const ParsedSlotSchema = z.object({
   meal_date: z.string().optional(),
   meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).default("Siang"),
   menu: z.string().min(1),
+  protein: z.string().default(""),
+  carbs: z.string().default(""),
+  fiber: z.string().default(""),
   status: z.enum(["Belum", "Dimasak", "Terkirim"]).default("Belum"),
   notes: z.string().default(""),
 });
@@ -52,8 +55,8 @@ function normalizeDateStr(input: string | undefined, fallbackDate: string): stri
 
 /**
  * Gemini 2.5 Flash Voice & Text Parser specifically tailored for Meal Prep catering input.
- * Understands natural Indonesian speech from Cece Marlika or Faiz (menus, dates, Pagi/Siang/Malam,
- * status Belum/Dimasak/Terkirim, and Hari Libur Masak).
+ * Understands natural Indonesian speech from Cece Marlika or Faiz (menus, optional protein/carbs/fiber,
+ * dates, Pagi/Siang/Malam, status Belum/Dimasak/Terkirim, and Hari Libur Masak).
  */
 export async function parseMealPrepVoiceOrText(params: {
   text?: string;
@@ -83,16 +86,23 @@ Besok adalah: ${tomorrowKey}.
 
 TUGASMU:
 1. Dengarkan audio suara (jika ada) dan/atau baca teks yang diberikan. Tuliskan transkrip lengkap dan akurat di field "transcript".
-2. Ekstrak setiap jadwal menu makanan ke array "slots":
-   - Jika pembicara menyebutkan beberapa waktu makan dalam 1 kalimat (misal: "besok siang ayam panggang tumis buncis, malam sup ayam jahe brokoli"), WAJIB pecah menjadi 2 objek terpisah di "slots"!
-   - "meal_date": format WAJIB "YYYY-MM-DD". Hitung tanggal akurat untuk kata "hari ini" (${todayKey}), "besok" (${tomorrowKey}), "lusa", nama hari (Senin..Minggu terdekat ke depan), atau tanggal eksplisit (misal "17 Desember" -> "${wib.year}-12-17").
+2. Ekstrak jadwal menu makanan ke array "slots":
+   - ATURAN KERAS PEMISAHAN SLOT:
+     * Dalam 1 kotak meal prep biasanya ada beberapa komponen sekaligus (karbo + lauk/protein + sayur/serat), contoh: "bihun rawon, singkong ayam", "tempe bakar sambal, talas rebus, lalapan", "dada ayam panggang, tumis selada air", "nasi merah ayam woku brokoli".
+     * SEMUA komponen untuk tanggal & waktu makan yang sama WAJIB digabung menjadi **1 (SATU) slot utuh**! JANGAN PERNAH dipecah jadi 2 slot terpisah!
+     * HANYA pecah menjadi 2+ slot jika pembicara secara eksplisit menyebut **waktu makan berbeda** (misal: "siang ayam panggang, malam sup ayam jahe") ATAU **tanggal/hari berbeda** (misal: "tanggal 17 ..., tanggal 18 ..." atau "besok ..., lusa ...").
+   - "meal_date": format WAJIB "YYYY-MM-DD". Hitung tanggal akurat untuk "hari ini" (${todayKey}), "besok" (${tomorrowKey}), "lusa", nama hari (Senin..Minggu terdekat), atau tanggal eksplisit (misal "17 Desember" -> "${wib.year}-12-17").
    - "meal_time": pilih tepat satu dari "Pagi", "Siang", "Malam", "Snack" (default "Siang" jika tidak disebut).
-   - "menu": rapikan nama menu makanan dengan huruf kapital wajar (misal "Dada ayam panggang, tumis selada air").
-   - "status": pilih tepat satu dari "Belum", "Dimasak", "Terkirim" (default "Belum"; jika disebut "udah dimasak"/"lagi dimasak" -> "Dimasak"; jika disebut "udah dikirim"/"terkirim"/"diantar" -> "Terkirim").
-   - "notes": catatan opsional (kosongkan "" jika tidak ada).
+   - "menu": ringkasan nama menu lengkap 1 kotak yang rapi dengan kapital wajar (misal "Bihun rawon, singkong ayam" atau "Dada ayam panggang, tumis selada air").
+   - Ekstrak komponen gizi OPSIONAL ke 3 field ini (kosongkan "" jika tidak disebut/tidak relevan, TIDAK perlu mengarang):
+     * "protein": komponen protein/lauk (misal "Dada ayam panggang", "Rawon daging, ayam", "Tempe bakar", "Telur rebus")
+     * "carbs": komponen karbohidrat (misal "Nasi merah", "Bihun, singkong", "Talas rebus", "Kentang")
+     * "fiber": komponen serat/sayur/buah (misal "Brokoli kukus", "Tumis selada air", "Lalapan")
+   - "status": pilih tepat satu dari "Belum", "Dimasak", "Terkirim" (default "Belum"; "udah dimasak"/"lagi dimasak" -> "Dimasak"; "udah dikirim"/"terkirim"/"diantar" -> "Terkirim").
+   - "notes": catatan tambahan opsional di luar komponen gizi (kosongkan "" jika tidak ada).
 3. Jika pembicara menyebut **libur masak / off / nggak masak / skip masak / ada acara** pada tanggal tertentu, masukkan ke array "holidays":
    - "holiday_date": format WAJIB "YYYY-MM-DD"
-   - "reason": alasan singkat (misal "Libur masak — acara kampus/luar").
+   - "reason": alasan singkat (misal "Libur masak — acara luar").
 
 KEMBALIKAN HANYA JSON VALID:
 {
@@ -102,6 +112,9 @@ KEMBALIKAN HANYA JSON VALID:
       "meal_date": "YYYY-MM-DD",
       "meal_time": "Pagi|Siang|Malam|Snack",
       "menu": "string",
+      "protein": "string",
+      "carbs": "string",
+      "fiber": "string",
       "status": "Belum|Dimasak|Terkirim",
       "notes": ""
     }
@@ -123,7 +136,7 @@ KEMBALIKAN HANYA JSON VALID:
       parts.push({ text: `INPUT TEKS:\n"""\n${rawText}\n"""` });
     } else {
       parts.push({
-        text: "Dengarkan rekaman suara meal prep di bawah ini, transkripsikan, dan ekstrak daftar menu makanan atau hari libur masak ke JSON.",
+        text: "Dengarkan rekaman suara meal prep di bawah ini, transkripsikan, dan ekstrak daftar menu makanan (gabungkan komponen 1 kotak makan jadi 1 slot beserta protein/carbs/fiber opsional) atau hari libur masak ke JSON.",
       });
     }
 
@@ -161,6 +174,9 @@ KEMBALIKAN HANYA JSON VALID:
       meal_date: normalizeDateStr(s.meal_date, todayKey),
       meal_time: s.meal_time,
       menu: s.menu.trim(),
+      protein: s.protein.trim(),
+      carbs: s.carbs.trim(),
+      fiber: s.fiber.trim(),
       status: s.status,
       notes: s.notes || "",
     }));

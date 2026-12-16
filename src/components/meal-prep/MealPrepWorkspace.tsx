@@ -25,6 +25,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceRecorder, normalizeRecordedMime } from "@/lib/media/audio";
 import { blobToDataUrl, extractBase64FromDataUrl } from "@/lib/media/base64";
+import {
+  composeMenuName,
+  hasMealComponents,
+  parseMealComponents,
+} from "@/lib/meal-prep/components";
 import type {
   MealPrepBatch,
   MealPrepHoliday,
@@ -156,6 +161,9 @@ export function MealPrepWorkspace({
   const [formDate, setFormDate] = useState(todayKey);
   const [formTime, setFormTime] = useState<MealTime>("Siang");
   const [formMenu, setFormMenu] = useState("");
+  const [formProtein, setFormProtein] = useState("");
+  const [formCarbs, setFormCarbs] = useState("");
+  const [formFiber, setFormFiber] = useState("");
   const [formStatus, setFormStatus] = useState<MealStatus>("Belum");
   const [formNotes, setFormNotes] = useState("");
   const [submittingManual, setSubmittingManual] = useState(false);
@@ -451,30 +459,69 @@ export function MealPrepWorkspace({
     }
   };
 
+  const handleMergeDraftsIntoOne = () => {
+    if (draftSlots.length < 2) return;
+    const first = draftSlots[0];
+    const joinUnique = (vals: Array<string | undefined>) =>
+      Array.from(
+        new Set(
+          vals
+            .map((v) => (v || "").trim())
+            .filter(Boolean)
+        )
+      ).join(", ");
+    setDraftSlots([
+      {
+        ...first,
+        menu: joinUnique(draftSlots.map((d) => d.menu)),
+        protein: joinUnique(draftSlots.map((d) => d.protein)),
+        carbs: joinUnique(draftSlots.map((d) => d.carbs)),
+        fiber: joinUnique(draftSlots.map((d) => d.fiber)),
+        notes: joinUnique(draftSlots.map((d) => d.notes)),
+      },
+    ]);
+    showToast("Digabung menjadi 1 menu utuh.");
+  };
+
   // === MANUAL SLOT ACTIONS ===
   const openManualAdd = () => {
     setEditingSlotId(null);
     setFormDate(todayKey);
     setFormTime("Siang");
     setFormMenu("");
+    setFormProtein("");
+    setFormCarbs("");
+    setFormFiber("");
     setFormStatus("Belum");
     setFormNotes("");
     setManualOpen(true);
   };
 
   const openEditSlot = (slot: MealPrepSlot) => {
+    const parsed = parseMealComponents(slot.notes);
     setEditingSlotId(slot.id);
     setFormDate(slot.meal_date || todayKey);
     setFormTime(slot.meal_time);
     setFormMenu(slot.menu);
+    setFormProtein(parsed.protein);
+    setFormCarbs(parsed.carbs);
+    setFormFiber(parsed.fiber);
     setFormStatus(slot.status);
-    setFormNotes(slot.notes || "");
+    setFormNotes(parsed.plainNotes);
     setManualOpen(true);
   };
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBatch || !formMenu.trim()) return;
+    const finalMenu = composeMenuName(formMenu, {
+      protein: formProtein,
+      carbs: formCarbs,
+      fiber: formFiber,
+    });
+    if (!activeBatch || !finalMenu) {
+      showToast("Isi minimal Nama Menu atau salah satu dari Protein / Karbo / Serat.");
+      return;
+    }
     setSubmittingManual(true);
     try {
       if (editingSlotId) {
@@ -484,8 +531,12 @@ export function MealPrepWorkspace({
             slot_id: editingSlotId,
             meal_date: formDate,
             meal_time: formTime,
-            menu: formMenu.trim(),
+            menu: finalMenu,
+            protein: formProtein.trim(),
+            carbs: formCarbs.trim(),
+            fiber: formFiber.trim(),
             status: formStatus,
+            is_done: formStatus === "Terkirim",
             notes: formNotes.trim(),
           },
           "Menu berhasil diperbarui."
@@ -499,8 +550,12 @@ export function MealPrepWorkspace({
               {
                 meal_date: formDate,
                 meal_time: formTime,
-                menu: formMenu.trim(),
+                menu: finalMenu,
+                protein: formProtein.trim(),
+                carbs: formCarbs.trim(),
+                fiber: formFiber.trim(),
                 status: formStatus,
+                is_done: formStatus === "Terkirim",
                 notes: formNotes.trim(),
               },
             ],
@@ -988,17 +1043,28 @@ export function MealPrepWorkspace({
               <Sparkles className="h-4 w-4" />
               <span>Cek Hasil Suara / AI ({draftSlots.length + draftHolidays.length} item)</span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setDraftSlots([]);
-                setDraftHolidays([]);
-                setVoiceTranscript(null);
-              }}
-              className="text-xs text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
-            >
-              Batal
-            </button>
+            <div className="flex items-center gap-2">
+              {draftSlots.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleMergeDraftsIntoOne}
+                  className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                >
+                  Gabung jadi 1 menu
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftSlots([]);
+                  setDraftHolidays([]);
+                  setVoiceTranscript(null);
+                }}
+                className="text-xs text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+              >
+                Batal
+              </button>
+            </div>
           </div>
 
           {voiceTranscript && (
@@ -1080,6 +1146,7 @@ export function MealPrepWorkspace({
                 <input
                   type="text"
                   value={d.menu}
+                  placeholder="Nama menu lengkap"
                   onChange={(e) =>
                     setDraftSlots((prev) =>
                       prev.map((x, i) =>
@@ -1089,6 +1156,47 @@ export function MealPrepWorkspace({
                   }
                   className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium"
                 />
+                <div className="grid grid-cols-3 gap-1.5">
+                  <input
+                    type="text"
+                    value={d.protein || ""}
+                    placeholder="Protein"
+                    onChange={(e) =>
+                      setDraftSlots((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, protein: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    value={d.carbs || ""}
+                    placeholder="Karbo"
+                    onChange={(e) =>
+                      setDraftSlots((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, carbs: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    value={d.fiber || ""}
+                    placeholder="Serat/Sayur"
+                    onChange={(e) =>
+                      setDraftSlots((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, fiber: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px]"
+                  />
+                </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
                   {formatIndoDateWithDay(d.meal_date)}
                 </div>
@@ -1309,15 +1417,18 @@ export function MealPrepWorkspace({
         )}
       </section>
 
-      {/* DETAIL MODAL (Full Menu Info + Audit Log) */}
-      {detailSlot && (
+      {/* DETAIL MODAL (Full Menu Info + Komponen Gizi + Audit Log) */}
+      {detailSlot && (() => {
+        const comps = parseMealComponents(detailSlot.notes);
+        const showComps = hasMealComponents(comps);
+        return (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
           onClick={() => setDetailSlotId(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -1342,12 +1453,40 @@ export function MealPrepWorkspace({
               <h3 className="text-base font-semibold leading-snug">
                 {detailSlot.menu}
               </h3>
-              {detailSlot.notes && (
+              {comps.plainNotes && (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Catatan: {detailSlot.notes}
+                  Catatan: {comps.plainNotes}
                 </p>
               )}
             </div>
+
+            {showComps && (
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 space-y-1.5 text-xs">
+                <div className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                  Komponen Menu
+                </div>
+                <div className="space-y-1">
+                  {comps.protein && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[var(--text-muted)] shrink-0">Protein</span>
+                      <span className="font-semibold text-right">{comps.protein}</span>
+                    </div>
+                  )}
+                  {comps.carbs && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[var(--text-muted)] shrink-0">Karbohidrat</span>
+                      <span className="font-semibold text-right">{comps.carbs}</span>
+                    </div>
+                  )}
+                  {comps.fiber && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[var(--text-muted)] shrink-0">Serat / Sayur</span>
+                      <span className="font-semibold text-right">{comps.fiber}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
@@ -1446,7 +1585,8 @@ export function MealPrepWorkspace({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* MANUAL ADD / EDIT MODAL */}
       {manualOpen && (
@@ -1457,7 +1597,7 @@ export function MealPrepWorkspace({
           <form
             onSubmit={handleManualSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">
@@ -1481,7 +1621,7 @@ export function MealPrepWorkspace({
                 required
                 value={formDate}
                 onChange={(e) => setFormDate(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm font-mono"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
@@ -1510,16 +1650,59 @@ export function MealPrepWorkspace({
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Menu Makanan
+                Nama Menu <span className="font-normal text-[var(--text-muted)]">(boleh kosong jika isi rincian)</span>
               </label>
-              <textarea
-                rows={2}
-                required
+              <input
+                type="text"
                 value={formMenu}
                 onChange={(e) => setFormMenu(e.target.value)}
-                placeholder="Contoh: Dada ayam panggang, tumis buncis, nasi merah"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm"
+                placeholder="Contoh: Bihun rawon, singkong ayam"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm"
               />
+            </div>
+
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                Rincian Menu <span className="font-normal text-[var(--text-muted)]">(opsional, tidak wajib isi semua)</span>
+              </div>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10.5px] text-[var(--text-muted)] mb-0.5">
+                    Protein
+                  </label>
+                  <input
+                    type="text"
+                    value={formProtein}
+                    onChange={(e) => setFormProtein(e.target.value)}
+                    placeholder="Misal: Dada ayam, rawon, tempe, telur"
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] text-[var(--text-muted)] mb-0.5">
+                    Karbohidrat
+                  </label>
+                  <input
+                    type="text"
+                    value={formCarbs}
+                    onChange={(e) => setFormCarbs(e.target.value)}
+                    placeholder="Misal: Nasi merah, bihun, singkong, talas"
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] text-[var(--text-muted)] mb-0.5">
+                    Serat / Sayur
+                  </label>
+                  <input
+                    type="text"
+                    value={formFiber}
+                    onChange={(e) => setFormFiber(e.target.value)}
+                    placeholder="Misal: Brokoli kukus, selada air, lalapan"
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
             </div>
 
             <div>

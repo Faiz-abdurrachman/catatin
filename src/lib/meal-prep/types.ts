@@ -55,6 +55,9 @@ export interface MealPrepVoiceDraftSlot {
   meal_date: string; // YYYY-MM-DD
   meal_time: MealTime;
   menu: string;
+  protein?: string;
+  carbs?: string;
+  fiber?: string;
   status: MealStatus;
   notes: string;
 }
