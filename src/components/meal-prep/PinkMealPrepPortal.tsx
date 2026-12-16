@@ -3,6 +3,8 @@
 import {
   CalendarOff,
   Check,
+  ChevronRight,
+  Clock,
   Edit3,
   Loader2,
   Mic,
@@ -10,6 +12,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  User,
   Utensils,
   X,
 } from "lucide-react";
@@ -42,7 +45,7 @@ const STATUS_BADGE_CLASS: Record<MealStatus, string> = {
   Terkirim: "pink-badge-terkirim",
 };
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+const DATE_LONG_FMT = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   weekday: "long",
   day: "2-digit",
@@ -50,11 +53,50 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
-function formatIndoDateWithDay(dateStr: string | null): string {
+const DATE_SHORT_FMT = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+});
+
+const LOG_TIME_FMT = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatIndoDateLong(dateStr: string | null): string {
   if (!dateStr) return "Tanggal belum diisi";
   const d = new Date(`${dateStr}T12:00:00+07:00`);
   if (Number.isNaN(d.getTime())) return dateStr;
-  return DATE_FORMATTER.format(d);
+  return DATE_LONG_FMT.format(d);
+}
+
+function formatIndoDateShort(dateStr: string | null): string {
+  if (!dateStr) return "Tanpa tgl";
+  const d = new Date(`${dateStr}T12:00:00+07:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return DATE_SHORT_FMT.format(d);
+}
+
+function formatAuditLogTime(iso?: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${LOG_TIME_FMT.format(d)} WIB`;
+}
+
+function isMeaningfullyUpdated(createdAt?: string, updatedAt?: string): boolean {
+  if (!createdAt || !updatedAt) return false;
+  const c = new Date(createdAt).getTime();
+  const u = new Date(updatedAt).getTime();
+  if (Number.isNaN(c) || Number.isNaN(u)) return false;
+  return Math.abs(u - c) > 5000;
 }
 
 function formatTimer(sec: number): string {
@@ -103,6 +145,9 @@ export function PinkMealPrepPortal({
   const [activeTab, setActiveTab] = useState<"menu" | "libur">("menu");
   const [toast, setToast] = useState<string | null>(null);
 
+  // Detail Sheet (tap any row in the single overview table to inspect full info & audit log)
+  const [detailSlotId, setDetailSlotId] = useState<string | null>(null);
+
   // Voice & AI Quick Input
   const [recording, setRecording] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
@@ -134,6 +179,23 @@ export function PinkMealPrepPortal({
   const [holidayOpen, setHolidayOpen] = useState(false);
   const [holDate, setHolDate] = useState(todayKey);
   const [holReason, setHolReason] = useState("");
+
+  const shortCatererName = useMemo(
+    () => catererName.trim().split(/\s+/)[0] || "Cece",
+    [catererName]
+  );
+
+  const actorFull = useCallback(
+    (createdBy: "owner" | "caterer") =>
+      createdBy === "caterer" ? catererName : "Faiz",
+    [catererName]
+  );
+
+  const actorShort = useCallback(
+    (createdBy: "owner" | "caterer") =>
+      createdBy === "caterer" ? shortCatererName : "Faiz",
+    [shortCatererName]
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -214,6 +276,11 @@ export function PinkMealPrepPortal({
         .filter((h) => h.batch_id === activeBatch?.id)
         .sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
     [holidays, activeBatch?.id]
+  );
+
+  const detailSlot = useMemo(
+    () => (detailSlotId ? slots.find((s) => s.id === detailSlotId) || null : null),
+    [detailSlotId, slots]
   );
 
   const totalQuota = activeBatch?.total_quota || 14;
@@ -350,6 +417,7 @@ export function PinkMealPrepPortal({
   };
 
   const openEditSlot = (slot: MealPrepSlot) => {
+    setDetailSlotId(null);
     setEditingSlotId(slot.id);
     setFormDate(slot.meal_date || todayKey);
     setFormTime(slot.meal_time);
@@ -389,6 +457,7 @@ export function PinkMealPrepPortal({
                 meal_time: formTime,
                 menu: formMenu.trim(),
                 status: formStatus,
+                is_done: formStatus === "Terkirim",
                 notes: formNotes.trim(),
               },
             ],
@@ -404,14 +473,15 @@ export function PinkMealPrepPortal({
     }
   };
 
-  const handleCycleStatus = async (slot: MealPrepSlot) => {
-    const next = NEXT_STATUS[slot.status];
+  const handleSetStatus = async (slot: MealPrepSlot, next: MealStatus) => {
     const nextDone = next === "Terkirim";
     const snapshot = slots;
-    // Instant 0ms optimistic update
+    const nowIso = new Date().toISOString();
     setSlots((prev) =>
       prev.map((s) =>
-        s.id === slot.id ? { ...s, status: next, is_done: nextDone } : s
+        s.id === slot.id
+          ? { ...s, status: next, is_done: nextDone, updated_at: nowIso }
+          : s
       )
     );
     try {
@@ -431,6 +501,7 @@ export function PinkMealPrepPortal({
   const handleDeleteSlot = async (slot: MealPrepSlot) => {
     if (!confirm(`Hapus menu "${slot.menu}"?`)) return;
     const snapshot = slots;
+    setDetailSlotId(null);
     setSlots((prev) => prev.filter((s) => s.id !== slot.id));
     try {
       await runAction(
@@ -503,7 +574,7 @@ export function PinkMealPrepPortal({
 
   return (
     <div className="pink-liquid-portal min-h-screen">
-      {/* CLEAN STICKY HEADER (No clutter, no accidental + Batch button) */}
+      {/* CLEAN STICKY HEADER */}
       <header className="pink-liquid-nav sticky top-0 z-30">
         <div className="max-w-xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -559,26 +630,26 @@ export function PinkMealPrepPortal({
 
           {/* 3 Clean Stat Cushions */}
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="pink-liquid-subcard px-2.5 py-3 text-center flex flex-col justify-between">
+            <div className="pink-liquid-subcard px-2.5 py-2.5 text-center flex flex-col justify-between">
               <div className="text-[11px] font-medium text-[#6e425a] whitespace-nowrap">
                 Kuota
               </div>
-              <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#2b1120]">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold pink-mono-num text-[#2b1120]">
                 {totalQuota}
               </div>
             </div>
 
-            <div className="pink-liquid-subcard px-2.5 py-3 text-center flex flex-col justify-between">
+            <div className="pink-liquid-subcard px-2.5 py-2.5 text-center flex flex-col justify-between">
               <div className="text-[11px] font-medium text-[#6e425a] whitespace-nowrap">
                 Dimasak
               </div>
-              <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#be185d]">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold pink-mono-num text-[#be185d]">
                 {usedCount}
               </div>
             </div>
 
             <div
-              className="pink-liquid-subcard px-2.5 py-3 text-center flex flex-col justify-between"
+              className="pink-liquid-subcard px-2.5 py-2.5 text-center flex flex-col justify-between"
               style={{
                 background:
                   "linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(252,216,235,0.85) 100%)",
@@ -587,7 +658,7 @@ export function PinkMealPrepPortal({
               <div className="text-[11px] font-semibold text-[#9d174d] whitespace-nowrap">
                 Sisa
               </div>
-              <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#db2777]">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold pink-mono-num text-[#db2777]">
                 {remainingCount}
               </div>
             </div>
@@ -801,7 +872,7 @@ export function PinkMealPrepPortal({
                     className="rounded-2xl bg-emerald-50/85 border border-emerald-200/70 p-3 flex items-center justify-between gap-2 text-xs text-emerald-900"
                   >
                     <span>
-                      Libur: <strong>{formatIndoDateWithDay(h.holiday_date)}</strong>{" "}
+                      Libur: <strong>{formatIndoDateLong(h.holiday_date)}</strong>{" "}
                       — {h.reason}
                     </span>
                     <button
@@ -836,7 +907,7 @@ export function PinkMealPrepPortal({
           )}
         </section>
 
-        {/* 2. SEGMENTED TAB PILL (0 Framer layoutId overhead) */}
+        {/* 2. SEGMENTED TAB PILL */}
         <div className="flex justify-center">
           <div className="pink-liquid-well inline-grid grid-cols-2 rounded-full p-1 w-full sm:w-auto">
             {(
@@ -871,7 +942,7 @@ export function PinkMealPrepPortal({
           </div>
         </div>
 
-        {/* 3. TAB CONTENT */}
+        {/* 3. SINGLE COMPACT OVERVIEW TABLE (Mobile-safe, tap any row for full Detail + Audit Log) */}
         {activeTab === "menu" ? (
           <section className="space-y-2.5">
             {batchSlots.length === 0 ? (
@@ -883,84 +954,88 @@ export function PinkMealPrepPortal({
                 ya!
               </div>
             ) : (
-              batchSlots.map((slot) => (
-                <article
-                  key={slot.id}
-                  className="pink-liquid-glass pink-menu-card p-4 space-y-2.5"
-                >
-                  {/* Top Meta Row */}
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-medium text-[#6e425a]">
-                      {formatIndoDateWithDay(slot.meal_date)}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="rounded-full bg-white/90 border border-pink-100 px-2.5 py-0.5 text-[11px] font-semibold text-[#9d174d]">
-                        {slot.meal_time}
-                      </span>
-                      <span className="pink-badge-soft rounded-full px-2 py-0.5 text-[11px] font-bold pink-mono-num">
-                        #{slot.slot_number}
-                      </span>
-                    </div>
+              <div className="pink-liquid-glass overflow-hidden">
+                {/* Compact Table Header */}
+                <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-pink-200/50 bg-white/45 text-[11px] font-semibold text-[#9d174d]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-6 text-center shrink-0">#</span>
+                    <span>Menu &amp; Jadwal</span>
                   </div>
+                  <span className="pr-4 shrink-0">Status</span>
+                </div>
 
-                  {/* Clean Menu Title */}
-                  <div className="text-[15px] font-semibold leading-snug text-[#2b1120]">
-                    {slot.menu}
-                  </div>
-
-                  {slot.notes && (
-                    <p className="text-xs text-[#6e425a]">{slot.notes}</p>
-                  )}
-
-                  {/* Unified Bottom Row: 1 clear Status Pill + Edit / Delete */}
-                  <div className="pt-0.5 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCycleStatus(slot)}
-                      title="Tap untuk ganti status"
-                      className={cn(
-                        "pink-jelly-tap inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap",
-                        STATUS_BADGE_CLASS[slot.status]
-                      )}
+                {/* Single-Table Compact Rows */}
+                <div className="divide-y divide-pink-200/45">
+                  {batchSlots.map((slot) => (
+                    <div
+                      key={slot.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setDetailSlotId(slot.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setDetailSlotId(slot.id);
+                        }
+                      }}
+                      className="flex items-center gap-2.5 px-3.5 sm:px-4 py-3 cursor-pointer active:bg-pink-100/55 hover:bg-white/50 transition-colors"
                     >
-                      {slot.status === "Terkirim" && (
-                        <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                      )}
-                      <span>{slot.status}</span>
-                    </button>
+                      {/* Slot Number */}
+                      <span className="w-6 text-center text-[11px] font-bold pink-mono-num text-[#9d174d] shrink-0">
+                        {slot.slot_number}
+                      </span>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openEditSlot(slot)}
-                        aria-label="Edit menu"
-                        className="pink-jelly-btn-glass pink-jelly-tap rounded-full p-2 text-[#6e425a] cursor-pointer"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSlot(slot)}
-                        aria-label="Hapus menu"
-                        className="pink-jelly-btn-glass pink-jelly-tap rounded-full p-2 text-[#9e6f88] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {/* Menu + Date + Who added */}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[13.5px] sm:text-sm font-semibold text-[#2b1120] leading-snug truncate">
+                          {slot.menu}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6e425a] truncate">
+                          {formatIndoDateShort(slot.meal_date)} · {slot.meal_time} ·{" "}
+                          <span className="text-[#9d174d]/90">
+                            {actorShort(slot.created_by)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Quick Status Pill + Detail Chevron */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSetStatus(slot, NEXT_STATUS[slot.status]);
+                          }}
+                          title="Tap untuk ganti status"
+                          className={cn(
+                            "pink-jelly-tap inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap",
+                            STATUS_BADGE_CLASS[slot.status]
+                          )}
+                        >
+                          {slot.status === "Terkirim" && (
+                            <Check className="h-3 w-3 stroke-[2.6]" />
+                          )}
+                          <span>{slot.status}</span>
+                        </button>
+                        <ChevronRight className="h-4 w-4 text-[#b886a0] shrink-0" />
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))
+                  ))}
+                </div>
+              </div>
             )}
 
-            {remainingCount > 0 && (
-              <p className="text-center text-xs text-[#6e425a] pt-2">
-                Sisa{" "}
-                <strong className="text-[#9d174d] pink-mono-num">
-                  {remainingCount} makan
-                </strong>{" "}
-                lagi di {activeBatch?.name}.
-              </p>
-            )}
+            <p className="text-center text-[11px] text-[#6e425a] pt-0.5">
+              Tap baris menu untuk lihat detail &amp; log input
+              {remainingCount > 0 && (
+                <>
+                  {" · "}Sisa{" "}
+                  <strong className="text-[#9d174d] pink-mono-num">
+                    {remainingCount} makan
+                  </strong>
+                </>
+              )}
+            </p>
           </section>
         ) : (
           <section className="space-y-2.5">
@@ -982,38 +1057,185 @@ export function PinkMealPrepPortal({
                 Belum ada catatan libur masak di {activeBatch?.name}.
               </div>
             ) : (
-              batchHolidays.map((h) => (
-                <div
-                  key={h.id}
-                  className="pink-liquid-glass p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#2b1120]">
-                      {formatIndoDateWithDay(h.holiday_date)}
+              <div className="pink-liquid-glass overflow-hidden divide-y divide-pink-200/45">
+                {batchHolidays.map((h) => (
+                  <div
+                    key={h.id}
+                    className="px-4 py-3.5 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[13.5px] font-semibold text-[#2b1120]">
+                        {formatIndoDateLong(h.holiday_date)}
+                      </div>
+                      <div className="text-xs text-[#6e425a] leading-relaxed">
+                        {h.reason}
+                      </div>
+                      <div className="pt-1 text-[10.5px] text-[#9e6f88]">
+                        Dicatat {actorFull(h.created_by)} ·{" "}
+                        {formatAuditLogTime(h.created_at)}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#6e425a] mt-0.5 leading-relaxed">
-                      {h.reason}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="pink-badge-safe rounded-full px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap">
+                        Aman
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHoliday(h.id)}
+                        aria-label="Hapus hari libur"
+                        className="pink-jelly-btn-glass pink-jelly-tap rounded-full p-1.5 text-[#9e6f88] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="pink-badge-safe rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
-                      Kuota Aman
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteHoliday(h.id)}
-                      aria-label="Hapus hari libur"
-                      className="pink-jelly-btn-glass pink-jelly-tap rounded-full p-2 text-[#9e6f88] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </section>
         )}
       </main>
+
+      {/* DETAIL BOTTOM SHEET — Full Menu Info + Audit Log (Siapa & Kapan Ditambah/Diubah) */}
+      {detailSlot && (
+        <div
+          className="fixed inset-0 z-50 bg-[#2b1120]/35 flex items-end sm:items-center justify-center p-3 sm:p-4"
+          onClick={() => setDetailSlotId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="pink-liquid-glass pink-sheet-in w-full max-w-md p-5 space-y-4"
+          >
+            {/* Sheet Header */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="pink-badge-soft rounded-full px-2.5 py-0.5 text-xs font-bold pink-mono-num">
+                  #{detailSlot.slot_number}
+                </span>
+                <span className="text-xs font-medium text-[#6e425a] truncate">
+                  {activeBatch?.name || "Batch 1"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailSlotId(null)}
+                aria-label="Tutup detail"
+                className="pink-jelly-btn-glass pink-jelly-tap rounded-full p-2 text-[#6e425a] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Full Menu Name & Notes */}
+            <div className="space-y-1">
+              <h3 className="text-lg font-semibold leading-snug text-[#2b1120]">
+                {detailSlot.menu}
+              </h3>
+              {detailSlot.notes && (
+                <p className="text-xs text-[#6e425a] leading-relaxed">
+                  Catatan: {detailSlot.notes}
+                </p>
+              )}
+            </div>
+
+            {/* Schedule Grid */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="pink-liquid-subcard px-3 py-2.5">
+                <div className="text-[10.5px] font-medium text-[#9e6f88]">
+                  Hari &amp; Tanggal
+                </div>
+                <div className="mt-0.5 text-xs font-semibold text-[#2b1120]">
+                  {formatIndoDateLong(detailSlot.meal_date)}
+                </div>
+              </div>
+              <div className="pink-liquid-subcard px-3 py-2.5">
+                <div className="text-[10.5px] font-medium text-[#9e6f88]">
+                  Waktu Makan
+                </div>
+                <div className="mt-0.5 text-xs font-semibold text-[#9d174d]">
+                  {detailSlot.meal_time}
+                </div>
+              </div>
+            </div>
+
+            {/* Direct Status Picker */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-[#6e425a]">
+                Status Pesanan
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {MEAL_STATUSES.map((st) => {
+                  const active = detailSlot.status === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => handleSetStatus(detailSlot, st)}
+                      className={cn(
+                        "pink-jelly-tap rounded-full py-2 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1",
+                        active
+                          ? "pink-jelly-btn-primary"
+                          : "pink-jelly-btn-glass text-[#6e425a]"
+                      )}
+                    >
+                      {active && st === "Terkirim" && (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                      <span>{st}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Audit Log Box (Siapa & Hari/Jam Ditambahkan) */}
+            <div className="pink-liquid-subcard px-3.5 py-3 space-y-1.5 text-xs">
+              <div className="text-[11px] font-semibold text-[#9d174d] flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Log Catatan</span>
+              </div>
+              <div className="flex items-start gap-2 text-[#2b1120]">
+                <User className="h-3.5 w-3.5 text-[#9e6f88] mt-0.5 shrink-0" />
+                <div className="min-w-0 leading-relaxed">
+                  Ditambahkan oleh{" "}
+                  <strong>{actorFull(detailSlot.created_by)}</strong>
+                  <div className="text-[11px] text-[#6e425a]">
+                    {formatAuditLogTime(detailSlot.created_at)}
+                  </div>
+                </div>
+              </div>
+              {isMeaningfullyUpdated(
+                detailSlot.created_at,
+                detailSlot.updated_at
+              ) && (
+                <div className="pt-1 border-t border-pink-200/50 text-[11px] text-[#6e425a]">
+                  Terakhir diubah: {formatAuditLogTime(detailSlot.updated_at)}
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => openEditSlot(detailSlot)}
+                className="pink-jelly-btn-glass pink-jelly-tap inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-[#2b1120] cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-[#db2777]" />
+                Edit Menu
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteSlot(detailSlot)}
+                className="pink-jelly-btn-glass pink-jelly-tap inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-[#be123c] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: MANUAL ADD / EDIT MENU (Only mounted when open) */}
       {manualOpen && (

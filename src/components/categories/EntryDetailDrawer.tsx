@@ -267,6 +267,28 @@ export function EntryDetailDrawer({
                 ))}
               </div>
             )}
+
+            {/* Audit Log Catatan */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] space-y-1">
+              <div className="font-semibold text-[var(--text-secondary)]">
+                Log Catatan
+              </div>
+              <div>
+                Ditambahkan oleh <strong className="text-[var(--text-primary)]">Faiz</strong>{" "}
+                · {formatWIBDate(entry.created_at || entry.occurred_at, { withTime: true })} WIB
+              </div>
+              {entry.updated_at &&
+                entry.created_at &&
+                Math.abs(
+                  new Date(entry.updated_at).getTime() -
+                    new Date(entry.created_at).getTime()
+                ) > 5000 && (
+                  <div>
+                    Terakhir diubah ·{" "}
+                    {formatWIBDate(entry.updated_at, { withTime: true })} WIB
+                  </div>
+                )}
+            </div>
           </div>
         </div>
       </div>

@@ -3,8 +3,8 @@
 import {
   CalendarOff,
   Check,
-  CheckCircle2,
-  Circle,
+  ChevronRight,
+  Clock,
   Copy,
   Download,
   Edit3,
@@ -18,6 +18,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  User,
   Utensils,
   X,
 } from "lucide-react";
@@ -55,17 +56,58 @@ const STATUS_STYLE: Record<MealStatus, string> = {
     "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
 };
 
+const DATE_LONG_FMT = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+const DATE_SHORT_FMT = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+});
+
+const LOG_TIME_FMT = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatIndoDateWithDay(dateStr: string | null): string {
   if (!dateStr) return "Tanggal belum diisi";
   const d = new Date(`${dateStr}T12:00:00+07:00`);
   if (Number.isNaN(d.getTime())) return dateStr;
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    weekday: "long",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(d);
+  return DATE_LONG_FMT.format(d);
+}
+
+function formatIndoDateShort(dateStr: string | null): string {
+  if (!dateStr) return "Tanpa tgl";
+  const d = new Date(`${dateStr}T12:00:00+07:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return DATE_SHORT_FMT.format(d);
+}
+
+function formatAuditLogTime(iso?: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${LOG_TIME_FMT.format(d)} WIB`;
+}
+
+function isMeaningfullyUpdated(createdAt?: string, updatedAt?: string): boolean {
+  if (!createdAt || !updatedAt) return false;
+  const c = new Date(createdAt).getTime();
+  const u = new Date(updatedAt).getTime();
+  if (Number.isNaN(c) || Number.isNaN(u)) return false;
+  return Math.abs(u - c) > 5000;
 }
 
 export function MealPrepWorkspace({
@@ -88,6 +130,7 @@ export function MealPrepWorkspace({
   const [slots, setSlots] = useState<MealPrepSlot[]>([]);
   const [holidays, setHolidays] = useState<MealPrepHoliday[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<string>("");
+  const [detailSlotId, setDetailSlotId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -473,17 +516,31 @@ export function MealPrepWorkspace({
     }
   };
 
-  const handleCycleStatus = async (slot: MealPrepSlot) => {
-    const next = NEXT_STATUS[slot.status];
-    // Optimistic update for snappy 1-tap kitchen feel
+  const shortCatererName = catererName.trim().split(/\s+/)[0] || "Cece";
+  const actorFull = (by: "owner" | "caterer") =>
+    by === "caterer" ? catererName : "Faiz";
+  const actorShort = (by: "owner" | "caterer") =>
+    by === "caterer" ? shortCatererName : "Faiz";
+  const detailSlot = detailSlotId
+    ? slots.find((s) => s.id === detailSlotId) || null
+    : null;
+
+  const handleSetStatus = async (slot: MealPrepSlot, next: MealStatus) => {
+    const nextDone = next === "Terkirim";
+    const nowIso = new Date().toISOString();
     setSlots((prev) =>
-      prev.map((s) => (s.id === slot.id ? { ...s, status: next } : s))
+      prev.map((s) =>
+        s.id === slot.id
+          ? { ...s, status: next, is_done: nextDone, updated_at: nowIso }
+          : s
+      )
     );
     try {
       await runAction({
         action: "update_slot",
         slot_id: slot.id,
         status: next,
+        is_done: nextDone,
       });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal ubah status.");
@@ -491,25 +548,9 @@ export function MealPrepWorkspace({
     }
   };
 
-  const handleToggleDone = async (slot: MealPrepSlot) => {
-    const nextDone = !slot.is_done;
-    setSlots((prev) =>
-      prev.map((s) => (s.id === slot.id ? { ...s, is_done: nextDone } : s))
-    );
-    try {
-      await runAction({
-        action: "update_slot",
-        slot_id: slot.id,
-        is_done: nextDone,
-      });
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal update selesai.");
-      fetchData();
-    }
-  };
-
   const handleDeleteSlot = async (slot: MealPrepSlot) => {
     if (!confirm(`Hapus menu #${slot.slot_number} "${slot.menu}"?`)) return;
+    setDetailSlotId(null);
     try {
       await runAction(
         { action: "delete_slot", slot_id: slot.id },
@@ -1120,14 +1161,14 @@ export function MealPrepWorkspace({
         </div>
       )}
 
-      {/* MEAL SLOTS LIST */}
+      {/* SINGLE COMPACT MENU TABLE (Tap any row for Detail + Audit Log) */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Daftar Menu ({usedCount}/{totalQuota})
           </h2>
           <span className="text-[11px] text-[var(--text-muted)]">
-            Tap status untuk ganti cepat
+            Tap baris untuk detail &amp; log
           </span>
         </div>
 
@@ -1137,91 +1178,69 @@ export function MealPrepWorkspace({
             atau <strong>Input Manual</strong> di atas!
           </div>
         ) : (
-          <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-            {batchSlots.map((slot) => (
-              <div
-                key={slot.id}
-                className="p-3.5 sm:p-4 flex items-start gap-3 transition-colors hover:bg-[var(--bg-subtle)]/35"
-              >
-                {/* 1-tap Done Checkbox */}
-                <button
-                  type="button"
-                  onClick={() => handleToggleDone(slot)}
-                  aria-label="Tandai selesai"
-                  className="mt-0.5 shrink-0 text-[var(--text-muted)] hover:text-emerald-500 cursor-pointer"
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] font-semibold text-[var(--text-muted)]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-6 text-center shrink-0">#</span>
+                <span>Menu &amp; Jadwal</span>
+              </div>
+              <span className="pr-4 shrink-0">Status</span>
+            </div>
+
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {batchSlots.map((slot) => (
+                <div
+                  key={slot.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetailSlotId(slot.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailSlotId(slot.id);
+                    }
+                  }}
+                  className="px-3.5 sm:px-4 py-3 flex items-center gap-2.5 cursor-pointer hover:bg-[var(--bg-subtle)]/40 transition-colors"
                 >
-                  {slot.is_done ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                  ) : (
-                    <Circle className="h-5 w-5" />
-                  )}
-                </button>
+                  <span className="w-6 text-center text-[11px] font-mono font-semibold text-[var(--text-muted)] shrink-0">
+                    {slot.slot_number}
+                  </span>
 
-                {/* Main Content */}
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono font-semibold text-[var(--text-secondary)]">
-                      #{slot.slot_number}
-                    </span>
-                    <span className="font-medium text-[var(--text-secondary)]">
-                      {formatIndoDateWithDay(slot.meal_date)}
-                    </span>
-                    <span className="rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                      {slot.meal_time}
-                    </span>
-                  </div>
-
-                  <div
-                    className={cn(
-                      "text-sm sm:text-[15px] font-medium leading-snug",
-                      slot.is_done && "text-[var(--text-secondary)]"
-                    )}
-                  >
-                    {slot.menu}
-                  </div>
-
-                  {slot.notes && (
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {slot.notes}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium leading-snug truncate">
+                      {slot.menu}
                     </div>
-                  )}
+                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)] truncate">
+                      {formatIndoDateShort(slot.meal_date)} · {slot.meal_time} ·{" "}
+                      <span className="text-[var(--text-secondary)]">
+                        {actorShort(slot.created_by)}
+                      </span>
+                    </div>
+                  </div>
 
-                  {/* Mobile-friendly Action Row */}
-                  <div className="pt-1 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleCycleStatus(slot)}
-                      title="Tap untuk ganti status (Belum → Dimasak → Terkirim)"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetStatus(slot, NEXT_STATUS[slot.status]);
+                      }}
+                      title="Tap untuk ganti status"
                       className={cn(
-                        "rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap",
                         STATUS_STYLE[slot.status]
                       )}
                     >
-                      {slot.status}
+                      {slot.status === "Terkirim" && (
+                        <Check className="h-3 w-3 stroke-[2.5]" />
+                      )}
+                      <span>{slot.status}</span>
                     </button>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditSlot(slot)}
-                        aria-label="Edit menu"
-                        className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSlot(slot)}
-                        aria-label="Hapus menu"
-                        className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
@@ -1253,14 +1272,17 @@ export function MealPrepWorkspace({
             {batchHolidays.map((h) => (
               <div
                 key={h.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex items-start justify-between gap-3 px-4 py-3"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-0.5">
                   <div className="text-xs font-semibold">
                     {formatIndoDateWithDay(h.holiday_date)}
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  <div className="text-xs text-[var(--text-secondary)]">
                     {h.reason}
+                  </div>
+                  <div className="pt-0.5 text-[10.5px] text-[var(--text-muted)]">
+                    Dicatat {actorFull(h.created_by)} · {formatAuditLogTime(h.created_at)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1286,6 +1308,145 @@ export function MealPrepWorkspace({
           </div>
         )}
       </section>
+
+      {/* DETAIL MODAL (Full Menu Info + Audit Log) */}
+      {detailSlot && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+          onClick={() => setDetailSlotId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-mono font-semibold">
+                  #{detailSlot.slot_number}
+                </span>
+                <span className="text-xs text-[var(--text-muted)] truncate">
+                  {activeBatch?.name || "Batch 1"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailSlotId(null)}
+                aria-label="Tutup detail"
+                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold leading-snug">
+                {detailSlot.menu}
+              </h3>
+              {detailSlot.notes && (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Catatan: {detailSlot.notes}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">
+                  Hari &amp; Tanggal
+                </div>
+                <div className="mt-0.5 text-xs font-semibold">
+                  {formatIndoDateWithDay(detailSlot.meal_date)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">
+                  Waktu Makan
+                </div>
+                <div className="mt-0.5 text-xs font-semibold">
+                  {detailSlot.meal_time}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Status Pesanan
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {MEAL_STATUSES.map((st) => {
+                  const active = detailSlot.status === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => handleSetStatus(detailSlot, st)}
+                      className={cn(
+                        "rounded-xl border py-2 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1",
+                        active
+                          ? "border-transparent bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      {active && st === "Terkirim" && (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                      <span>{st}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Audit Log Box */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-3 space-y-1.5 text-xs">
+              <div className="text-[11px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Log Catatan</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <User className="h-3.5 w-3.5 text-[var(--text-muted)] mt-0.5 shrink-0" />
+                <div className="min-w-0 leading-relaxed">
+                  Ditambahkan oleh{" "}
+                  <strong>{actorFull(detailSlot.created_by)}</strong>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {formatAuditLogTime(detailSlot.created_at)}
+                  </div>
+                </div>
+              </div>
+              {isMeaningfullyUpdated(
+                detailSlot.created_at,
+                detailSlot.updated_at
+              ) && (
+                <div className="pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                  Terakhir diubah: {formatAuditLogTime(detailSlot.updated_at)}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setDetailSlotId(null);
+                  openEditSlot(detailSlot);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit Menu
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteSlot(detailSlot)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/8 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MANUAL ADD / EDIT MODAL */}
       {manualOpen && (

@@ -31,6 +31,7 @@ export interface MealPrepSlot {
   notes: string;
   created_by: "owner" | "caterer";
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface MealPrepHoliday {
