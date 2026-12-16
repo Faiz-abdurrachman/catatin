@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Settings,
+  Utensils,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -170,6 +171,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <Link
+              href="/meal-prep"
+              onClick={onNavClick}
+              className={navItemClass(pathname === "/meal-prep")}
+            >
+              <span className="inline-flex items-center gap-2.5 truncate">
+                <Utensils
+                  className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  strokeWidth={1.75}
+                />
+                <span className="truncate">Meal Prep</span>
+              </span>
+              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                Cece
+              </span>
+            </Link>
           </div>
         </div>
 
@@ -393,14 +410,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileDrawerOpen(true)}
               className={cn(
                 "flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium cursor-pointer",
-                pathname.startsWith("/c/")
+                pathname.startsWith("/c/") || pathname === "/meal-prep"
                   ? "text-[var(--text-primary)]"
                   : "text-[var(--text-muted)]"
               )}
             >
               <LayoutGrid
                 className="h-5 w-5"
-                strokeWidth={pathname.startsWith("/c/") ? 2.2 : 1.75}
+                strokeWidth={
+                  pathname.startsWith("/c/") || pathname === "/meal-prep" ? 2.2 : 1.75
+                }
               />
               <span>Kategori</span>
             </button>

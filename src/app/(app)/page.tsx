@@ -7,6 +7,7 @@ import {
   Inbox,
   Sparkles,
   Trophy,
+  Utensils,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -259,6 +260,20 @@ function HomeContent() {
               </Link>
             );
           })}
+          <Link
+            href="/meal-prep"
+            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-[var(--bg-surface)] px-3 py-2.5 transition-colors hover:border-emerald-500/50"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg shrink-0 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                <Utensils className="h-3.5 w-3.5" />
+              </span>
+              <span className="truncate text-xs font-medium">Meal Prep</span>
+            </span>
+            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+              Cece
+            </span>
+          </Link>
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Utensils,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -114,6 +115,14 @@ export function CommandPalette() {
               >
                 <MessageSquareText className="h-3.5 w-3.5 text-indigo-500" />
                 <span>Tanya Catatin (AI)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/meal-prep")}
+                className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <Utensils className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Meal Prep (Cece)</span>
               </button>
               <button
                 type="button"
