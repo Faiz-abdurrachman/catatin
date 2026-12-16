@@ -9,6 +9,10 @@ import type {
 } from "../meal-prep/types";
 import { DAY_NAMES_ID } from "../constants";
 import { getWIBParts } from "../utils";
+import {
+  generateContentResilient,
+  normalizeGeminiMimeType,
+} from "./gemini-helper";
 
 const ParsedSlotSchema = z.object({
   meal_date: z.string().optional(),
@@ -126,21 +130,24 @@ KEMBALIKAN HANYA JSON VALID:
     if (hasAudio && params.audioBase64 && params.audioMimeType) {
       parts.push({
         inlineData: {
-          mimeType: params.audioMimeType,
+          mimeType: normalizeGeminiMimeType(params.audioMimeType),
           data: params.audioBase64,
         },
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: systemPrompt,
-        responseMimeType: "application/json",
-        temperature: 0.15,
+    const response = await generateContentResilient(
+      ai,
+      {
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: systemPrompt,
+          responseMimeType: "application/json",
+          temperature: 0.15,
+        },
       },
-    });
+      modelName
+    );
 
     const parsedJson = JSON.parse(response.text?.trim() || "{}");
     const validated = MealPrepParseSchema.safeParse(parsedJson);

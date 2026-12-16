@@ -281,39 +281,60 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
   };
 
   const startVoiceRecording = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      showToast("Browser tidak mendukung mikrofon. Pastikan pakai HTTPS.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      showToast("Browser tidak mendukung rekam suara. Pastikan pakai Safari/Chrome terbaru.");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/mp4")
-          ? "audio/mp4"
-          : "audio/webm";
-      const recorder = new MediaRecorder(stream, {
-        mimeType,
-        audioBitsPerSecond: 32000,
-      });
+      const preferredMime =
+        typeof MediaRecorder.isTypeSupported === "function"
+          ? MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+              ? "audio/webm;codecs=opus"
+              : MediaRecorder.isTypeSupported("audio/webm")
+                ? "audio/webm"
+                : ""
+          : "";
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferredMime
+          ? new MediaRecorder(stream, { mimeType: preferredMime })
+          : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
       audioChunksRef.current = [];
       recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         if (recordTimerRef.current) clearInterval(recordTimerRef.current);
         setRecording(false);
         setRecordSec(0);
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        if (blob.size < 300) return;
+        const actualMime = (
+          recorder.mimeType ||
+          preferredMime ||
+          "audio/mp4"
+        )
+          .split(";")[0]
+          .trim();
+        const blob = new Blob(audioChunksRef.current, { type: actualMime });
+        if (blob.size < 200) {
+          showToast("Suara terlalu singkat — tahan sedikit lebih lama ya.");
+          return;
+        }
         const dataUrl = await blobToDataUrl(blob);
         const base64 = extractBase64FromDataUrl(dataUrl);
-        await parseWithAI({ audioBase64: base64, audioMimeType: mimeType });
+        await parseWithAI({ audioBase64: base64, audioMimeType: actualMime });
       };
 
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      recorder.start(250); // Timeslice ensures reliable chunk flushing on iOS Safari
       setRecording(true);
       setRecordSec(0);
       recordTimerRef.current = setInterval(() => {

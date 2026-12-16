@@ -14,6 +14,10 @@ import {
   normalizeExerciseName,
   slugify,
 } from "../utils";
+import {
+  generateContentResilient,
+  normalizeGeminiMimeType,
+} from "./gemini-helper";
 
 export interface TriageMediaBinary {
   mimeType: string;
@@ -342,21 +346,24 @@ KEMBALIKAN HANYA JSON VALID dengan struktur:
       });
       parts.push({
         inlineData: {
-          mimeType: m.mimeType,
+          mimeType: normalizeGeminiMimeType(m.mimeType),
           data: m.base64,
         },
       });
     });
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: systemPrompt,
-        responseMimeType: "application/json",
-        temperature: 0.2,
+    const response = await generateContentResilient(
+      ai,
+      {
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: systemPrompt,
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
       },
-    });
+      modelName
+    );
 
     const rawJsonText = response.text?.trim() || "{}";
     const parsedJson = JSON.parse(rawJsonText);

@@ -122,21 +122,35 @@ export function CaptureBar({
 
   const startRecording = async () => {
     setErrorMsg(null);
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setErrorMsg("Browser tidak mendukung rekam suara. Pastikan akses HTTPS.");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/mp4")
-          ? "audio/mp4"
-          : "audio/webm";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const preferredMime =
+        typeof MediaRecorder.isTypeSupported === "function"
+          ? MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+              ? "audio/webm;codecs=opus"
+              : MediaRecorder.isTypeSupported("audio/webm")
+                ? "audio/webm"
+                : ""
+          : "";
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferredMime
+          ? new MediaRecorder(stream, { mimeType: preferredMime })
+          : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
       chunksRef.current = [];
       recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
@@ -144,17 +158,20 @@ export function CaptureBar({
         setRecording(false);
         setRecordSeconds(0);
 
-        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const actualMime = (recorder.mimeType || preferredMime || "audio/mp4")
+          .split(";")[0]
+          .trim();
+        const blob = new Blob(chunksRef.current, { type: actualMime });
         if (blob.size < 200) return;
-        const ext = mimeType.includes("mp4") ? "m4a" : "webm";
+        const ext = actualMime.includes("mp4") ? "m4a" : "webm";
         const audioFile = new File([blob], `voice-${Date.now()}.${ext}`, {
-          type: mimeType,
+          type: actualMime,
         });
         await handleFiles([audioFile]);
       };
 
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      recorder.start(250);
       setRecording(true);
       setRecordSeconds(0);
       timerRef.current = setInterval(() => {

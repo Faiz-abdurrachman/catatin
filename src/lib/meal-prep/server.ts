@@ -9,8 +9,14 @@ import type {
 } from "./types";
 
 export function generateShareToken(): string {
-  // URL-safe 24-byte token (~32 chars) — impossible to guess, clean in WhatsApp link
-  return crypto.randomBytes(24).toString("base64url");
+  // Clean lowercase token (~16 chars, no confusing l/I/O/0) — never breaks or clips in WhatsApp
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.randomBytes(10);
+  let suffix = "";
+  for (let i = 0; i < 10; i++) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `marlika-${suffix}`;
 }
 
 export async function ensureMealPrepSettings(
