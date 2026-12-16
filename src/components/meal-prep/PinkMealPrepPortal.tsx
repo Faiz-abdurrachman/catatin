@@ -1104,7 +1104,7 @@ export function PinkMealPrepPortal({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pink-liquid-glass pink-sheet-in w-full max-w-md p-5 space-y-4"
+            className="pink-liquid-sheet pink-sheet-in w-full max-w-md p-5 space-y-4"
           >
             {/* Sheet Header */}
             <div className="flex items-center justify-between gap-2">
@@ -1246,7 +1246,7 @@ export function PinkMealPrepPortal({
           <form
             onSubmit={handleManualSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="pink-liquid-glass pink-sheet-in w-full max-w-md p-5 space-y-4"
+            className="pink-liquid-sheet pink-sheet-in w-full max-w-md p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[#2b1120]">
@@ -1365,7 +1365,7 @@ export function PinkMealPrepPortal({
           <form
             onSubmit={handleAddHoliday}
             onClick={(e) => e.stopPropagation()}
-            className="pink-liquid-glass pink-sheet-in w-full max-w-md p-5 space-y-4"
+            className="pink-liquid-sheet pink-sheet-in w-full max-w-md p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[#2b1120]">
