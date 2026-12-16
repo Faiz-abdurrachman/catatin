@@ -18,46 +18,46 @@ import {
 } from "./gemini-helper";
 
 const ParsedSlotSchema = z.object({
-  meal_date: z.string().optional(),
-  meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).default("Siang"),
+  meal_date: z.string().nullish(),
+  meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).nullish(),
   menu: z.string().min(1),
-  protein: z.string().default(""),
-  carbs: z.string().default(""),
-  fiber: z.string().default(""),
-  status: z.enum(["Belum", "Dimasak", "Terkirim"]).default("Belum"),
-  notes: z.string().default(""),
+  protein: z.string().nullish(),
+  carbs: z.string().nullish(),
+  fiber: z.string().nullish(),
+  status: z.enum(["Belum", "Dimasak", "Terkirim"]).nullish(),
+  notes: z.string().nullish(),
 });
 
 const ParsedHolidaySchema = z.object({
   holiday_date: z.string(),
-  reason: z.string().default("Libur masak"),
+  reason: z.string().nullish(),
 });
 
 const ParsedOpSchema = z.object({
   op: z.enum(["delete_slot", "update_slot", "merge_slots", "delete_holiday"]),
-  slot_id: z.string().optional(),
-  slot_number: z.number().int().optional(),
-  slot_ids: z.array(z.string()).optional(),
-  slot_numbers: z.array(z.number().int()).optional(),
-  holiday_id: z.string().optional(),
-  label: z.string().optional(),
-  reason: z.string().optional(),
-  meal_date: z.string().optional(),
-  meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).optional(),
-  menu: z.string().optional(),
-  protein: z.string().optional(),
-  carbs: z.string().optional(),
-  fiber: z.string().optional(),
-  status: z.enum(["Belum", "Dimasak", "Terkirim"]).optional(),
-  notes: z.string().optional(),
+  slot_id: z.string().nullish(),
+  slot_number: z.coerce.number().int().nullish(),
+  slot_ids: z.array(z.string()).nullish(),
+  slot_numbers: z.array(z.coerce.number().int()).nullish(),
+  holiday_id: z.string().nullish(),
+  label: z.string().nullish(),
+  reason: z.string().nullish(),
+  meal_date: z.string().nullish(),
+  meal_time: z.enum(["Pagi", "Siang", "Malam", "Snack"]).nullish(),
+  menu: z.string().nullish(),
+  protein: z.string().nullish(),
+  carbs: z.string().nullish(),
+  fiber: z.string().nullish(),
+  status: z.enum(["Belum", "Dimasak", "Terkirim"]).nullish(),
+  notes: z.string().nullish(),
 });
 
 const MealPrepParseSchema = z.object({
-  transcript: z.string().default(""),
-  summary: z.string().default(""),
-  slots: z.array(ParsedSlotSchema).default([]),
-  holidays: z.array(ParsedHolidaySchema).default([]),
-  operations: z.array(ParsedOpSchema).default([]),
+  transcript: z.string().nullish(),
+  summary: z.string().nullish(),
+  slots: z.array(ParsedSlotSchema).nullish(),
+  holidays: z.array(ParsedHolidaySchema).nullish(),
+  operations: z.array(ParsedOpSchema).nullish(),
 });
 
 function formatDateKeyOffset(base: Date, deltaDays: number): string {
@@ -232,16 +232,19 @@ KEMBALIKAN HANYA JSON VALID:
     const slotByNumber = new Map(existingSlots.map((s) => [s.slot_number, s]));
     const holidayById = new Map(existingHolidays.map((h) => [h.id, h]));
 
-    const resolveSlot = (id?: string, num?: number): MealPrepSlot | undefined => {
+    const resolveSlot = (
+      id?: string | null,
+      num?: number | null
+    ): MealPrepSlot | undefined => {
       if (id && slotById.has(id)) return slotById.get(id);
-      if (num !== undefined && slotByNumber.has(num)) return slotByNumber.get(num);
+      if (num != null && slotByNumber.has(num)) return slotByNumber.get(num);
       return undefined;
     };
 
     const operations: MealPrepAiOperation[] = [];
     const seenDeletes = new Set<string>();
 
-    validated.data.operations.forEach((rawOp, idx) => {
+    (validated.data.operations || []).forEach((rawOp, idx) => {
       const tempId = `mp-op-${Date.now()}-${idx}`;
 
       if (rawOp.op === "delete_slot") {
@@ -256,7 +259,7 @@ KEMBALIKAN HANYA JSON VALID:
           label:
             rawOp.label?.trim() ||
             `#${target.slot_number} ${target.menu} (${target.meal_date || "-"} · ${target.meal_time})`,
-          reason: rawOp.reason?.trim(),
+          reason: rawOp.reason?.trim() || undefined,
         });
         return;
       }
@@ -273,13 +276,13 @@ KEMBALIKAN HANYA JSON VALID:
           meal_date: rawOp.meal_date
             ? normalizeDateStr(rawOp.meal_date, target.meal_date || todayKey)
             : undefined,
-          meal_time: rawOp.meal_time,
+          meal_time: rawOp.meal_time || undefined,
           menu: rawOp.menu?.trim() || undefined,
-          protein: rawOp.protein !== undefined ? rawOp.protein.trim() : undefined,
-          carbs: rawOp.carbs !== undefined ? rawOp.carbs.trim() : undefined,
-          fiber: rawOp.fiber !== undefined ? rawOp.fiber.trim() : undefined,
-          status: rawOp.status,
-          notes: rawOp.notes !== undefined ? rawOp.notes.trim() : undefined,
+          protein: rawOp.protein != null ? rawOp.protein.trim() : undefined,
+          carbs: rawOp.carbs != null ? rawOp.carbs.trim() : undefined,
+          fiber: rawOp.fiber != null ? rawOp.fiber.trim() : undefined,
+          status: rawOp.status || undefined,
+          notes: rawOp.notes != null ? rawOp.notes.trim() : undefined,
         });
         return;
       }
@@ -316,11 +319,11 @@ KEMBALIKAN HANYA JSON VALID:
             : first.meal_date || todayKey,
           meal_time: rawOp.meal_time || first.meal_time,
           menu: mergedMenu,
-          protein: rawOp.protein?.trim(),
-          carbs: rawOp.carbs?.trim(),
-          fiber: rawOp.fiber?.trim(),
+          protein: rawOp.protein?.trim() || undefined,
+          carbs: rawOp.carbs?.trim() || undefined,
+          fiber: rawOp.fiber?.trim() || undefined,
           status: rawOp.status || first.status,
-          notes: rawOp.notes?.trim(),
+          notes: rawOp.notes?.trim() || undefined,
         });
         return;
       }
@@ -337,29 +340,31 @@ KEMBALIKAN HANYA JSON VALID:
       }
     });
 
-    const slots: MealPrepVoiceDraftSlot[] = validated.data.slots.map((s, idx) => ({
-      temp_id: `mp-slot-${Date.now()}-${idx}`,
-      meal_date: normalizeDateStr(s.meal_date, todayKey),
-      meal_time: s.meal_time,
-      menu: s.menu.trim(),
-      protein: s.protein.trim(),
-      carbs: s.carbs.trim(),
-      fiber: s.fiber.trim(),
-      status: s.status,
-      notes: s.notes || "",
-    }));
-
-    const holidays: MealPrepVoiceDraftHoliday[] = validated.data.holidays.map(
-      (h, idx) => ({
-        temp_id: `mp-hol-${Date.now()}-${idx}`,
-        holiday_date: normalizeDateStr(h.holiday_date, todayKey),
-        reason: h.reason.trim() || "Libur masak",
+    const slots: MealPrepVoiceDraftSlot[] = (validated.data.slots || []).map(
+      (s, idx) => ({
+        temp_id: `mp-slot-${Date.now()}-${idx}`,
+        meal_date: normalizeDateStr(s.meal_date || undefined, todayKey),
+        meal_time: s.meal_time || "Siang",
+        menu: s.menu.trim(),
+        protein: (s.protein || "").trim(),
+        carbs: (s.carbs || "").trim(),
+        fiber: (s.fiber || "").trim(),
+        status: s.status || "Belum",
+        notes: (s.notes || "").trim(),
       })
     );
 
+    const holidays: MealPrepVoiceDraftHoliday[] = (
+      validated.data.holidays || []
+    ).map((h, idx) => ({
+      temp_id: `mp-hol-${Date.now()}-${idx}`,
+      holiday_date: normalizeDateStr(h.holiday_date, todayKey),
+      reason: (h.reason || "").trim() || "Libur masak",
+    }));
+
     return {
-      transcript: validated.data.transcript || rawText,
-      summary: validated.data.summary.trim() || undefined,
+      transcript: (validated.data.transcript || "").trim() || rawText,
+      summary: (validated.data.summary || "").trim() || undefined,
       slots,
       holidays,
       operations,
@@ -409,6 +414,41 @@ function runLocalFallbackMealPrepParser(
 
   const lower = rawText.toLowerCase();
   const targetDate = /\bbesok\b/.test(lower) ? tomorrowKey : todayKey;
+
+  // Local fallback: "gabung #9 dan #10" or "gabung menu hari ini"
+  if (/\b(gabung|gabungin|satukan|merge)\b/.test(lower)) {
+    const nums = Array.from(lower.matchAll(/(?:#|nomor\s*|no\.?\s*|\b)(\d+)\b/g))
+      .map((m) => Number(m[1]))
+      .filter((n) => n > 0 && n <= 200);
+    let targets = existingSlots.filter((s) => nums.includes(s.slot_number));
+    if (targets.length < 2 && /\bhari\s*ini\b/.test(lower)) {
+      targets = existingSlots.filter((s) => s.meal_date === todayKey);
+    }
+    if (targets.length >= 2) {
+      targets.sort((a, b) => a.slot_number - b.slot_number);
+      const mergedMenu = targets.map((t) => t.menu).join(", ");
+      const label = `Gabung ${targets.map((t) => `#${t.slot_number}`).join(" + ")} → ${mergedMenu}`;
+      return {
+        transcript: rawText,
+        summary: `Menggabungkan ${targets.length} slot menjadi 1 menu`,
+        slots: [],
+        holidays: [],
+        operations: [
+          {
+            temp_id: `mp-op-${Date.now()}-0`,
+            op: "merge_slots",
+            slot_ids: targets.map((t) => t.id),
+            label,
+            meal_date: targets[0].meal_date || todayKey,
+            meal_time: targets[0].meal_time,
+            menu: mergedMenu,
+            status: targets[0].status,
+          },
+        ],
+        engine: "local-fallback",
+      };
+    }
+  }
 
   // Local fallback: "hapus hari ini" or "hapus #9 #10"
   if (/\b(hapus|buang|batalkan|delete)\b/.test(lower)) {
