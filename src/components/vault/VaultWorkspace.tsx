@@ -689,18 +689,18 @@ export function VaultWorkspace() {
                   Quick Paste Lokal (Regex di Browser · 0% AI)
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={quickPasteText}
                   onChange={(e) => setQuickPasteText(e.target.value)}
                   placeholder="Contoh: figma faiz@gmail.com Rahasia123!"
-                  className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-mono"
+                  className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 sm:py-1.5 text-xs font-mono"
                 />
                 <button
                   type="button"
                   onClick={handleApplyQuickPaste}
-                  className="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+                  className="rounded-lg bg-amber-500/20 px-3 py-2 sm:py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-100 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
                 >
                   Pecah Lokal
                 </button>

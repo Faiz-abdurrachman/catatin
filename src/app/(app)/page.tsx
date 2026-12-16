@@ -150,68 +150,68 @@ function HomeContent() {
         </div>
       )}
 
-      {/* Today's Glance Strip (3 Crisp Cards) */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Today's Glance Strip (Compact 3-card row on mobile, spacious on desktop) */}
+      <section className="grid grid-cols-3 gap-2 sm:gap-3">
         <Link
           href="/c/keuangan"
-          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 transition-colors hover:border-[var(--border-strong)] min-w-0"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Wallet className="h-3.5 w-3.5 text-emerald-500" />
-              Keuangan Bulan Ini
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1 font-medium truncate">
+              <Wallet className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <span className="sm:hidden truncate">Keluar</span>
+              <span className="hidden sm:inline">Keuangan Bulan Ini</span>
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
           </div>
-          <div className="mt-2.5 text-lg font-semibold font-mono tabular-nums">
+          <div className="mt-1.5 sm:mt-2.5 text-sm sm:text-lg font-semibold font-mono tabular-nums truncate">
             {formatCompactIDR(stats.expenseMonth)}
-            <span className="ml-1.5 text-[11px] font-sans font-normal text-[var(--text-muted)]">
-              keluar
-            </span>
           </div>
-          <div className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
-            +{formatCompactIDR(stats.incomeMonth)} masuk
+          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-emerald-600 dark:text-emerald-400 font-mono tabular-nums truncate">
+            +{formatCompactIDR(stats.incomeMonth)}
           </div>
         </Link>
 
         <Link
           href="/c/jadwal"
-          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 transition-colors hover:border-[var(--border-strong)] min-w-0"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <CalendarDays className="h-3.5 w-3.5 text-indigo-500" />
-              Jadwal Hari Ini
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1 font-medium truncate">
+              <CalendarDays className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+              <span className="sm:hidden truncate">Jadwal</span>
+              <span className="hidden sm:inline">Jadwal Hari Ini</span>
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
           </div>
-          <div className="mt-2.5 text-lg font-semibold tabular-nums">
+          <div className="mt-1.5 sm:mt-2.5 text-sm sm:text-lg font-semibold tabular-nums truncate">
             {stats.todayClasses.length} Kelas
           </div>
-          <div className="mt-1 text-[11px] text-[var(--text-muted)] truncate">
+          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-[var(--text-muted)] truncate">
             {stats.activeDeadlines.length > 0
-              ? `${stats.activeDeadlines.length} deadline aktif`
-              : "Tidak ada deadline mendesak"}
+              ? `${stats.activeDeadlines.length} deadline`
+              : "Aman"}
           </div>
         </Link>
 
         <Link
           href="/c/gym"
-          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 transition-colors hover:border-[var(--border-strong)] min-w-0"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Dumbbell className="h-3.5 w-3.5 text-orange-500" />
-              Gym & Rekor PR
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1 font-medium truncate">
+              <Dumbbell className="h-3.5 w-3.5 text-orange-500 shrink-0" />
+              <span className="sm:hidden truncate">Gym</span>
+              <span className="hidden sm:inline">Gym & Rekor PR</span>
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
           </div>
-          <div className="mt-2.5 text-lg font-semibold truncate">
-            {stats.latestGym?.gym?.split_name || "Belum ada sesi"}
+          <div className="mt-1.5 sm:mt-2.5 text-sm sm:text-lg font-semibold truncate">
+            {stats.latestGym?.gym?.split_name || "Kosong"}
           </div>
-          <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-            <Trophy className="h-3 w-3" />
-            <span>{stats.prCount} Personal Record tercatat</span>
+          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 truncate max-w-full">
+            <Trophy className="h-3 w-3 shrink-0" />
+            <span className="truncate">{stats.prCount} PR</span>
           </div>
         </Link>
       </section>
@@ -292,7 +292,7 @@ function HomeContent() {
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-            {entries.slice(0, 8).map((entry) => {
+            {entries.slice(0, 5).map((entry) => {
               const cat = catMap.get(entry.category_id);
               const style = COLOR_STYLES[cat?.color || "slate"] || COLOR_STYLES.slate;
               return (

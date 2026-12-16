@@ -542,8 +542,8 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
 
       {/* STICKY FROSTED PINK LIQUID NAVBAR (Single-Line Mobile Safe) */}
       <header className="pink-liquid-nav sticky top-0 z-30 h-16">
-        <div className="max-w-2xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-xl mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <motion.div
               {...jellyPillProps}
               className="pink-jelly-btn-primary h-9 w-9 rounded-full flex items-center justify-center shrink-0"
@@ -551,12 +551,12 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
               <Utensils className="relative z-10 h-4 w-4 text-white" />
             </motion.div>
             <div className="min-w-0">
-              <div className="truncate text-[15px] font-semibold tracking-tight text-[#2b1120] leading-tight">
+              <div className="truncate text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#2b1120] leading-tight">
                 Meal Prep Paiz
               </div>
-              <div className="truncate text-[11px] text-[#6e425a] inline-flex items-center gap-1">
-                <Heart className="h-2.5 w-2.5 fill-[#ec4899] text-[#ec4899]" />
-                <span>{catererName}</span>
+              <div className="truncate text-[11px] text-[#6e425a] inline-flex items-center gap-1 max-w-full">
+                <Heart className="h-2.5 w-2.5 fill-[#ec4899] text-[#ec4899] shrink-0" />
+                <span className="truncate">{catererName}</span>
               </div>
             </div>
           </div>
@@ -566,7 +566,7 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
               value={activeBatch?.id || ""}
               onChange={(e) => setSelectedBatchId(e.target.value)}
               aria-label="Pilih Batch"
-              className="pink-jelly-btn-glass rounded-full px-3 py-1.5 text-xs font-semibold text-[#2b1120] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none"
+              className="pink-jelly-btn-glass rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#2b1120] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none max-w-[104px] sm:max-w-none"
             >
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -578,16 +578,17 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
             <motion.button
               type="button"
               {...jellyButtonProps}
+              aria-label="Buat Batch Baru"
+              title="Buat Batch Baru"
               onClick={() => {
                 setNewBatchName(`Batch ${batches.length + 1}`);
                 setNewBatchPeriod(`Mulai ${formatIndoDateWithDay(todayKey)}`);
                 setNewBatchQuota(14);
                 setBatchModalOpen(true);
               }}
-              className="pink-jelly-btn-glass inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="pink-jelly-btn-glass inline-flex items-center justify-center gap-1 rounded-full h-8 w-8 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5 text-[#db2777]" />
-              <span className="sm:hidden">Baru</span>
+              <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#db2777]" />
               <span className="hidden sm:inline">Batch Baru</span>
             </motion.button>
           </div>
@@ -595,8 +596,8 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
       </header>
 
       {/* MAIN BREATHING CANVAS */}
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6 pb-20 space-y-5">
-        {/* 1. HERO LIQUID GLASS CARD (Quota Cushions + Voice & Manual Primary Bar) */}
+      <main className="max-w-xl mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-20 space-y-5">
+        {/* 1. CALM HERO LIQUID GLASS CARD (Quota + Voice & Manual) */}
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -604,36 +605,38 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
           whileHover={jellyCardHoverProps.whileHover}
           className="pink-liquid-glass p-5 sm:p-6"
         >
-          <div className="relative z-10 space-y-5">
+          <div className="relative z-10 space-y-4">
             {/* Hero Title Row */}
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-tight text-[#2b1120]">
                   {activeBatch?.name || "Batch 1"}
                 </h1>
-                <p className="mt-0.5 text-[13px] text-[#6e425a]">
-                  {activeBatch?.period_label || "Jadwal catering harian"}
-                </p>
+                {activeBatch?.period_label && (
+                  <p className="mt-0.5 text-xs sm:text-[13px] text-[#6e425a] truncate">
+                    {activeBatch.period_label}
+                  </p>
+                )}
               </div>
               <span className="pink-badge-soft rounded-full px-3 py-1 text-xs font-semibold pink-mono-num whitespace-nowrap shrink-0">
-                {progressPct}%
+                {usedCount}/{totalQuota} · {progressPct}%
               </span>
             </div>
 
-            {/* 3 Pillowy Liquid Subcard Stat Cushions */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {/* 3 Pillowy Liquid Subcard Stat Cushions (Perfectly aligned on 360px+) */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={staggerJellyTransition(0)}
                 whileHover={jellyTileProps.whileHover}
                 whileTap={jellyTileProps.whileTap}
-                className="pink-liquid-subcard p-3 sm:p-3.5 text-center flex flex-col justify-between"
+                className="pink-liquid-subcard px-2.5 py-3 sm:p-3.5 text-center flex flex-col justify-between"
               >
                 <div className="text-[11px] font-medium text-[#6e425a] whitespace-nowrap">
-                  Total Kuota
+                  Kuota
                 </div>
-                <div className="mt-1 text-2xl font-bold pink-mono-num text-[#2b1120]">
+                <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#2b1120]">
                   {totalQuota}
                 </div>
               </motion.div>
@@ -644,13 +647,12 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                 transition={staggerJellyTransition(1)}
                 whileHover={jellyTileProps.whileHover}
                 whileTap={jellyTileProps.whileTap}
-                className="pink-liquid-subcard p-3 sm:p-3.5 text-center flex flex-col justify-between"
+                className="pink-liquid-subcard px-2.5 py-3 sm:p-3.5 text-center flex flex-col justify-between"
               >
                 <div className="text-[11px] font-medium text-[#6e425a] whitespace-nowrap">
-                  <span className="sm:hidden">Dimasak</span>
-                  <span className="hidden sm:inline">Sudah Dimasak</span>
+                  Dimasak
                 </div>
-                <div className="mt-1 text-2xl font-bold pink-mono-num text-[#be185d]">
+                <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#be185d]">
                   {usedCount}
                 </div>
               </motion.div>
@@ -661,23 +663,23 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                 transition={staggerJellyTransition(2)}
                 whileHover={jellyTileProps.whileHover}
                 whileTap={jellyTileProps.whileTap}
-                className="pink-liquid-subcard p-3 sm:p-3.5 text-center flex flex-col justify-between"
+                className="pink-liquid-subcard px-2.5 py-3 sm:p-3.5 text-center flex flex-col justify-between"
                 style={{
                   background:
                     "linear-gradient(155deg, rgba(255,255,255,0.88) 0%, rgba(252,216,235,0.74) 100%)",
                 }}
               >
                 <div className="text-[11px] font-semibold text-[#9d174d] whitespace-nowrap">
-                  Sisa Kuota
+                  Sisa
                 </div>
-                <div className="mt-1 text-2xl font-bold pink-mono-num text-[#db2777]">
+                <div className="mt-1 text-xl sm:text-2xl font-bold pink-mono-num text-[#db2777]">
                   {remainingCount}
                 </div>
               </motion.div>
             </div>
 
             {/* Glossy Pink Liquid Progress Bar */}
-            <div className="pink-liquid-well h-3 w-full rounded-full p-0.5 overflow-hidden">
+            <div className="pink-liquid-well h-2.5 w-full rounded-full p-0.5 overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${progressPct}%` }}
@@ -691,21 +693,21 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
               />
             </div>
 
-            {/* Primary Interactive Bar (Voice-First Agar-Agar Jelly Buttons) */}
-            <div className="space-y-2.5 pt-1">
+            {/* Primary Interactive Bar (Only 2 big, effortless buttons!) */}
+            <div className="space-y-2.5 pt-0.5">
               {recording ? (
                 <div className="pink-liquid-subcard p-3.5 flex items-center justify-between gap-3 border-rose-300">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span className="h-3 w-3 rounded-full bg-[#e11d48] animate-pulse shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[#9f1239]">
-                        Merekam suara...{" "}
+                        Merekam{" "}
                         <span className="pink-mono-num">
                           {formatTimer(recordSec)}
                         </span>
                       </div>
-                      <div className="text-xs text-[#6e425a] truncate">
-                        Sebutkan hari/tanggal, siang/malam, & menunya
+                      <div className="text-[11px] text-[#6e425a] truncate">
+                        Sebut tanggal, siang/malam, & menu
                       </div>
                     </div>
                   </div>
@@ -728,13 +730,13 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                     disabled={parsingVoice}
                     {...jellyButtonProps}
                     onClick={startVoiceRecording}
-                    className="pink-jelly-btn-primary inline-flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    className="pink-jelly-btn-primary inline-flex items-center justify-center gap-2 rounded-full px-3 py-3.5 text-[13.5px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60 min-h-[48px]"
                   >
-                    <span className="relative z-10 inline-flex items-center gap-2">
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
                       {parsingVoice ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          Memproses...
+                          Proses...
                         </>
                       ) : (
                         <>
@@ -749,7 +751,7 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                     type="button"
                     {...jellyButtonProps}
                     onClick={openManualAdd}
-                    className="pink-jelly-btn-glass inline-flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                    className="pink-jelly-btn-glass inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-3.5 text-[13.5px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer min-h-[48px]"
                   >
                     <span className="relative z-10 inline-flex items-center gap-1.5">
                       <Plus className="h-4 w-4 text-[#db2777]" />
@@ -759,29 +761,17 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                 </div>
               )}
 
-              {/* Subtle helper toggle for typing free-form AI */}
-              <div className="flex items-center justify-between px-1 text-xs">
+              {/* Subtle 1-line helper for typing free-form AI */}
+              <div className="flex justify-center">
                 <button
                   type="button"
                   onClick={() => setShowVoiceText((v) => !v)}
-                  className="inline-flex items-center gap-1 font-medium text-[#831843] hover:text-[#db2777] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#831843]/85 hover:text-[#db2777] py-1 cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[#ec4899]" />
                   <span>
-                    {showVoiceText ? "Tutup ketik cepat" : "Atau ketik cepat (AI)"}
+                    {showVoiceText ? "Tutup ketik cepat" : "Atau ketik bebas di sini"}
                   </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHolDate(todayKey);
-                    setHolReason("");
-                    setHolidayOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 font-medium text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
-                >
-                  <CalendarOff className="h-3.5 w-3.5 text-[#ec4899]" />
-                  <span>Catat Libur Masak</span>
                 </button>
               </div>
 
@@ -799,19 +789,19 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                     }}
                     className="overflow-hidden"
                   >
-                    <div className="pink-liquid-well flex items-center gap-2 rounded-full p-1.5 pl-4 mt-1">
+                    <div className="pink-liquid-well flex items-center gap-2 rounded-full p-1.5 pl-4">
                       <input
                         type="text"
                         value={voiceQuickText}
                         onChange={(e) => setVoiceQuickText(e.target.value)}
-                        placeholder="Misal: besok siang ayam panggang, malam sup jahe"
+                        placeholder="Besok siang ayam panggang, malam sup..."
                         className="flex-1 bg-transparent text-xs text-[#2b1120] placeholder:text-[#9e6f88] focus:outline-none min-w-0"
                       />
                       <motion.button
                         type="submit"
                         disabled={parsingVoice || !voiceQuickText.trim()}
                         {...jellyPillProps}
-                        className="pink-jelly-btn-primary rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                        className="pink-jelly-btn-primary rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                       >
                         <span className="relative z-10">Rapikan</span>
                       </motion.button>
@@ -838,8 +828,7 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                   <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#9d174d]">
                     <Sparkles className="h-4 w-4 text-[#ec4899]" />
                     <span>
-                      Cek Hasil Suara ({draftSlots.length + draftHolidays.length}{" "}
-                      item)
+                      Cek Hasil ({draftSlots.length + draftHolidays.length} item)
                     </span>
                   </div>
                   <button
@@ -865,69 +854,12 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                   {draftSlots.map((d, idx) => (
                     <div
                       key={d.temp_id}
-                      className="pink-liquid-subcard p-3.5 space-y-2"
+                      className="pink-liquid-subcard p-3.5 space-y-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <input
-                            type="date"
-                            value={d.meal_date}
-                            onChange={(e) =>
-                              setDraftSlots((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx
-                                    ? { ...x, meal_date: e.target.value }
-                                    : x
-                                )
-                              )
-                            }
-                            className="pink-glass-input px-2.5 py-1 text-xs pink-mono-num"
-                          />
-                          <select
-                            value={d.meal_time}
-                            onChange={(e) =>
-                              setDraftSlots((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx
-                                    ? {
-                                        ...x,
-                                        meal_time: e.target.value as MealTime,
-                                      }
-                                    : x
-                                )
-                              )
-                            }
-                            className="pink-glass-input px-2.5 py-1 text-xs font-medium"
-                          >
-                            {MEAL_TIMES.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            value={d.status}
-                            onChange={(e) =>
-                              setDraftSlots((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx
-                                    ? {
-                                        ...x,
-                                        status: e.target.value as MealStatus,
-                                      }
-                                    : x
-                                )
-                              )
-                            }
-                            className="pink-glass-input px-2.5 py-1 text-xs font-medium"
-                          >
-                            {MEAL_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[#6e425a]">
+                          {formatIndoDateWithDay(d.meal_date)}
+                        </span>
                         <button
                           type="button"
                           onClick={() =>
@@ -952,8 +884,65 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                         }
                         className="pink-glass-input w-full px-3 py-2 text-sm font-medium"
                       />
-                      <div className="text-[11px] text-[#6e425a]">
-                        {formatIndoDateWithDay(d.meal_date)}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <input
+                          type="date"
+                          value={d.meal_date}
+                          onChange={(e) =>
+                            setDraftSlots((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? { ...x, meal_date: e.target.value }
+                                  : x
+                              )
+                            )
+                          }
+                          className="pink-glass-input px-2 py-1.5 text-[11px] pink-mono-num"
+                        />
+                        <select
+                          value={d.meal_time}
+                          onChange={(e) =>
+                            setDraftSlots((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? {
+                                      ...x,
+                                      meal_time: e.target.value as MealTime,
+                                    }
+                                  : x
+                              )
+                            )
+                          }
+                          className="pink-glass-input px-2 py-1.5 text-xs font-medium"
+                        >
+                          {MEAL_TIMES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={d.status}
+                          onChange={(e) =>
+                            setDraftSlots((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? {
+                                      ...x,
+                                      status: e.target.value as MealStatus,
+                                    }
+                                  : x
+                              )
+                            )
+                          }
+                          className="pink-glass-input px-2 py-1.5 text-xs font-medium"
+                        >
+                          {MEAL_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   ))}
@@ -979,7 +968,7 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <input
                           type="date"
                           value={h.holiday_date}
@@ -1032,13 +1021,21 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
           )}
         </AnimatePresence>
 
-        {/* 2. CALM SLIDING LIQUID TAB BAR (Menu vs Libur Masak) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="pink-liquid-well inline-flex items-center gap-1 p-1 rounded-full">
+        {/* 2. CALM SLIDING LIQUID TAB BAR (Full-width centered on mobile) */}
+        <div className="flex justify-center sm:justify-start">
+          <div className="pink-liquid-well grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-full w-full sm:w-auto">
             {(
               [
-                { id: "menu", label: `Daftar Menu (${usedCount}/${totalQuota})` },
-                { id: "libur", label: `Libur Masak (${batchHolidays.length})` },
+                {
+                  id: "menu",
+                  shortLabel: `Menu (${usedCount}/${totalQuota})`,
+                  fullLabel: `Daftar Menu (${usedCount}/${totalQuota})`,
+                },
+                {
+                  id: "libur",
+                  shortLabel: `Libur (${batchHolidays.length})`,
+                  fullLabel: `Libur Masak (${batchHolidays.length})`,
+                },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -1047,10 +1044,10 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  whileTap={{ scaleX: 1.07, scaleY: 0.9 }}
+                  whileTap={{ scaleX: 1.05, scaleY: 0.92 }}
                   transition={JELLY_SPRING}
                   className={cn(
-                    "relative px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer transition-colors whitespace-nowrap",
+                    "relative px-4 py-2.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors whitespace-nowrap text-center",
                     active ? "text-[#2b1120]" : "text-[#6e425a] hover:text-[#2b1120]"
                   )}
                 >
@@ -1061,7 +1058,10 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                       className="pink-liquid-tab-bubble absolute inset-0 rounded-full"
                     />
                   )}
-                  <span className="relative z-10">{tab.label}</span>
+                  <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
+                  <span className="relative z-10 hidden sm:inline">
+                    {tab.fullLabel}
+                  </span>
                 </motion.button>
               );
             })}
@@ -1081,11 +1081,11 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
             >
               {batchSlots.length === 0 ? (
                 <div className="pink-liquid-glass p-10 text-center">
-                  <div className="relative z-10 text-sm text-[#6e425a]">
-                    Belum ada menu di {activeBatch?.name}. Tap{" "}
-                    <strong className="text-[#2b1120]">Input Suara</strong> atau{" "}
-                    <strong className="text-[#2b1120]">Input Manual</strong> di
-                    atas ya!
+                  <div className="relative z-10 text-sm text-[#6e425a] leading-relaxed">
+                    Belum ada menu di {activeBatch?.name}.<br />
+                    Tap <strong className="text-[#2b1120]">Input Suara</strong>{" "}
+                    atau <strong className="text-[#2b1120]">Input Manual</strong>{" "}
+                    di atas ya!
                   </div>
                 </div>
               ) : (
@@ -1096,80 +1096,85 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                     animate={{ opacity: 1, y: 0 }}
                     transition={staggerJellyTransition(Math.min(idx, 8), 0.03)}
                     whileHover={jellyCardHoverProps.whileHover}
-                    className="pink-liquid-glass p-4"
+                    className="pink-liquid-glass p-4 sm:p-4.5"
                   >
-                    <div className="relative z-10 flex items-start gap-3">
-                      {/* 1-Tap Squishy Done Checkbox */}
-                      <motion.button
-                        type="button"
-                        {...jellyPillProps}
-                        onClick={() => handleToggleDone(slot)}
-                        aria-label="Tandai selesai"
-                        className="mt-0.5 shrink-0 cursor-pointer"
-                      >
-                        {slot.is_done ? (
-                          <CheckCircle2 className="h-6 w-6 text-[#ec4899] fill-[#fce7f3]" />
-                        ) : (
-                          <Circle className="h-6 w-6 text-[#c084a4]" />
-                        )}
-                      </motion.button>
-
-                      {/* Slot Details */}
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          <span className="pink-badge-soft rounded-full px-2.5 py-0.5 text-[11px] font-bold pink-mono-num">
-                            #{slot.slot_number}
-                          </span>
-                          <span className="font-medium text-[#6e425a]">
-                            {formatIndoDateWithDay(slot.meal_date)}
-                          </span>
-                          <span className="rounded-full bg-white/75 border border-white px-2.5 py-0.5 text-[11px] font-semibold text-[#9d174d]">
-                            {slot.meal_time}
-                          </span>
-                        </div>
-
-                        <div className="text-[15px] font-semibold leading-snug text-[#2b1120]">
-                          {slot.menu}
-                        </div>
-
-                        {slot.notes && (
-                          <p className="text-xs text-[#6e425a]">{slot.notes}</p>
-                        )}
-
-                        <div className="pt-0.5 flex items-center justify-between gap-2">
+                    <div className="relative z-10 space-y-2.5">
+                      {/* Clean Top Meta Line */}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
                           <motion.button
                             type="button"
                             {...jellyPillProps}
-                            onClick={() => handleCycleStatus(slot)}
-                            title="Tap untuk ganti status"
-                            className={cn(
-                              "rounded-full px-3.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap",
-                              STATUS_BADGE_CLASS[slot.status]
-                            )}
+                            onClick={() => handleToggleDone(slot)}
+                            aria-label="Tandai selesai"
+                            className="shrink-0 cursor-pointer"
                           >
-                            {slot.status}
+                            {slot.is_done ? (
+                              <CheckCircle2 className="h-5 w-5 text-[#ec4899] fill-[#fce7f3]" />
+                            ) : (
+                              <Circle className="h-5 w-5 text-[#c084a4]" />
+                            )}
                           </motion.button>
+                          <span className="truncate font-medium text-[#6e425a]">
+                            {formatIndoDateWithDay(slot.meal_date)}
+                          </span>
+                        </div>
 
-                          <div className="flex items-center gap-1">
-                            <motion.button
-                              type="button"
-                              {...jellyPillProps}
-                              onClick={() => openEditSlot(slot)}
-                              aria-label="Edit menu"
-                              className="pink-jelly-btn-glass rounded-full p-2 text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </motion.button>
-                            <motion.button
-                              type="button"
-                              {...jellyPillProps}
-                              onClick={() => handleDeleteSlot(slot)}
-                              aria-label="Hapus menu"
-                              className="pink-jelly-btn-glass rounded-full p-2 text-[#9e6f88] hover:text-[#be123c] cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </motion.button>
-                          </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="rounded-full bg-white/80 border border-white px-2.5 py-0.5 text-[11px] font-semibold text-[#9d174d]">
+                            {slot.meal_time}
+                          </span>
+                          <span className="pink-badge-soft rounded-full px-2 py-0.5 text-[11px] font-bold pink-mono-num">
+                            #{slot.slot_number}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Generous, Uncluttered Menu Title */}
+                      <div className="pl-7 text-[15px] sm:text-[15.5px] font-semibold leading-snug text-[#2b1120]">
+                        {slot.menu}
+                      </div>
+
+                      {slot.notes && (
+                        <p className="pl-7 text-xs text-[#6e425a]">
+                          {slot.notes}
+                        </p>
+                      )}
+
+                      {/* Clean Bottom Action Row */}
+                      <div className="pl-7 pt-1 flex items-center justify-between gap-2">
+                        <motion.button
+                          type="button"
+                          {...jellyPillProps}
+                          onClick={() => handleCycleStatus(slot)}
+                          title="Tap untuk ganti status"
+                          className={cn(
+                            "rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap",
+                            STATUS_BADGE_CLASS[slot.status]
+                          )}
+                        >
+                          {slot.status}
+                        </motion.button>
+
+                        <div className="flex items-center gap-1.5">
+                          <motion.button
+                            type="button"
+                            {...jellyPillProps}
+                            onClick={() => openEditSlot(slot)}
+                            aria-label="Edit menu"
+                            className="pink-jelly-btn-glass rounded-full p-2 text-[#6e425a] hover:text-[#2b1120] cursor-pointer"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </motion.button>
+                          <motion.button
+                            type="button"
+                            {...jellyPillProps}
+                            onClick={() => handleDeleteSlot(slot)}
+                            aria-label="Hapus menu"
+                            className="pink-jelly-btn-glass rounded-full p-2 text-[#9e6f88] hover:text-[#be123c] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </motion.button>
                         </div>
                       </div>
                     </div>
@@ -1178,12 +1183,12 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
               )}
 
               {remainingCount > 0 && (
-                <p className="text-center text-xs text-[#6e425a] pt-1">
-                  Masih ada{" "}
+                <p className="text-center text-xs text-[#6e425a] pt-2">
+                  Sisa{" "}
                   <strong className="text-[#9d174d] pink-mono-num">
-                    {remainingCount} slot makan
+                    {remainingCount} makan
                   </strong>{" "}
-                  tersisa di {activeBatch?.name}.
+                  lagi di {activeBatch?.name}.
                 </p>
               )}
             </motion.section>
@@ -1196,23 +1201,21 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
               transition={JELLY_GENTLE}
               className="space-y-3"
             >
-              <div className="flex justify-end">
-                <motion.button
-                  type="button"
-                  {...jellyButtonProps}
-                  onClick={() => {
-                    setHolDate(todayKey);
-                    setHolReason("");
-                    setHolidayOpen(true);
-                  }}
-                  className="pink-jelly-btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <span className="relative z-10 inline-flex items-center gap-1.5">
-                    <Plus className="h-3.5 w-3.5" />
-                    Tambah Hari Libur Masak
-                  </span>
-                </motion.button>
-              </div>
+              <motion.button
+                type="button"
+                {...jellyButtonProps}
+                onClick={() => {
+                  setHolDate(todayKey);
+                  setHolReason("");
+                  setHolidayOpen(true);
+                }}
+                className="pink-jelly-btn-primary w-full inline-flex items-center justify-center gap-1.5 rounded-full py-3 text-xs font-semibold cursor-pointer"
+              >
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <CalendarOff className="h-4 w-4" />
+                  Catat Hari Libur Masak (Kuota Aman)
+                </span>
+              </motion.button>
 
               {batchHolidays.length === 0 ? (
                 <div className="pink-liquid-glass p-10 text-center">
@@ -1228,7 +1231,7 @@ export function PinkMealPrepPortal({ portalToken }: { portalToken: string }) {
                         <div className="text-sm font-semibold text-[#2b1120]">
                           {formatIndoDateWithDay(h.holiday_date)}
                         </div>
-                        <div className="text-xs text-[#6e425a] mt-0.5">
+                        <div className="text-xs text-[#6e425a] mt-0.5 leading-relaxed">
                           {h.reason}
                         </div>
                       </div>

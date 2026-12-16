@@ -152,7 +152,7 @@ export function ScheduleView({
           </span>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {ORDERED_DAYS.map((d) => {
             const count = recurringClasses.filter(
               (c) => c.schedule?.day_of_week === d
@@ -165,13 +165,14 @@ export function ScheduleView({
                 type="button"
                 onClick={() => setSelectedDay(d)}
                 className={cn(
-                  "shrink-0 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5",
+                  "shrink-0 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap",
                   active
                     ? "border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
                 )}
               >
-                <span>{DAY_NAMES_ID[d]}</span>
+                <span className="sm:hidden">{DAY_NAMES_ID[d].slice(0, 3)}</span>
+                <span className="hidden sm:inline">{DAY_NAMES_ID[d]}</span>
                 {isToday && (
                   <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
                 )}

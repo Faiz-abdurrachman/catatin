@@ -179,36 +179,36 @@ export function FinanceView({
         </div>
       </div>
 
-      {/* 3 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      {/* 3 KPI Summary Cards (2+1 compact on mobile, 3-col on desktop) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Pengeluaran</span>
-            <ArrowUpRight className="h-4 w-4 text-rose-500" />
+            <ArrowUpRight className="h-4 w-4 text-rose-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-semibold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+          <div className="mt-1.5 sm:mt-2 text-base sm:text-xl font-semibold font-mono tabular-nums text-rose-600 dark:text-rose-400 truncate">
             {formatIDR(totals.expense)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Pemasukan</span>
-            <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
+            <ArrowDownLeft className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+          <div className="mt-1.5 sm:mt-2 text-base sm:text-xl font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
             {formatIDR(totals.income)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+        <div className="col-span-2 sm:col-span-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 flex sm:block items-center justify-between">
+          <div className="flex items-center gap-1.5 sm:justify-between text-xs text-[var(--text-secondary)]">
             <span>Arus Kas Bersih</span>
             <WalletIcon className="h-4 w-4 text-[var(--text-muted)]" />
           </div>
           <div
             className={cn(
-              "mt-2 text-xl font-semibold font-mono tabular-nums",
+              "sm:mt-2 text-base sm:text-xl font-semibold font-mono tabular-nums",
               totals.net >= 0
                 ? "text-[var(--text-primary)]"
                 : "text-rose-600 dark:text-rose-400"
@@ -219,27 +219,27 @@ export function FinanceView({
         </div>
       </div>
 
-      {/* Wallet Breakdown Pills */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-        <div className="flex items-center justify-between mb-3">
+      {/* Wallet Breakdown Pills (Swipeable single row on mobile) */}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
+        <div className="flex items-center justify-between mb-2.5">
           <span className="text-xs font-semibold text-[var(--text-secondary)]">
             Dompet & Metode Bayar
           </span>
           <button
             type="button"
             onClick={() => setWalletModalOpen((v) => !v)}
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
           >
-            {walletModalOpen ? "Tutup" : "+ Kelola Dompet"}
+            {walletModalOpen ? "Tutup" : "+ Kelola"}
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
           <button
             type="button"
             onClick={() => setWalletFilter("all")}
             className={cn(
-              "rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+              "shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
               walletFilter === "all"
                 ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
@@ -257,7 +257,7 @@ export function FinanceView({
                   setWalletFilter((prev) => (prev === w.name ? "all" : w.name))
                 }
                 className={cn(
-                  "rounded-xl border px-3 py-1.5 text-xs transition-colors cursor-pointer inline-flex items-center gap-2",
+                  "shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5",
                   walletFilter === w.name
                     ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
                     : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"

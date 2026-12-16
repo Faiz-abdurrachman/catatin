@@ -157,30 +157,36 @@ export function CustomTemplateView({
 
       {/* TRACKER KPI SUMMARY */}
       {category.template_type === "tracker" && trackerStats && (
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-            <div className="text-xs text-[var(--text-muted)]">Nilai Terakhir</div>
-            <div className="mt-1.5 text-lg font-bold font-mono tabular-nums">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-[var(--text-muted)] truncate">
+              Terakhir
+            </div>
+            <div className="mt-1 text-sm sm:text-lg font-bold font-mono tabular-nums truncate">
               {new Intl.NumberFormat("id-ID").format(trackerStats.latest)}{" "}
-              <span className="text-xs font-normal text-[var(--text-muted)]">
+              <span className="text-[10px] sm:text-xs font-normal text-[var(--text-muted)]">
                 {trackerStats.unit}
               </span>
             </div>
           </div>
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-            <div className="text-xs text-[var(--text-muted)]">Total Akumulasi</div>
-            <div className="mt-1.5 text-lg font-bold font-mono tabular-nums">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-[var(--text-muted)] truncate">
+              Total
+            </div>
+            <div className="mt-1 text-sm sm:text-lg font-bold font-mono tabular-nums truncate">
               {new Intl.NumberFormat("id-ID").format(trackerStats.total)}{" "}
-              <span className="text-xs font-normal text-[var(--text-muted)]">
+              <span className="text-[10px] sm:text-xs font-normal text-[var(--text-muted)]">
                 {trackerStats.unit}
               </span>
             </div>
           </div>
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-            <div className="text-xs text-[var(--text-muted)]">Rata-rata</div>
-            <div className="mt-1.5 text-lg font-bold font-mono tabular-nums">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-[var(--text-muted)] truncate">
+              Rata-rata
+            </div>
+            <div className="mt-1 text-sm sm:text-lg font-bold font-mono tabular-nums truncate">
               {trackerStats.avg.toFixed(1)}{" "}
-              <span className="text-xs font-normal text-[var(--text-muted)]">
+              <span className="text-[10px] sm:text-xs font-normal text-[var(--text-muted)]">
                 {trackerStats.unit}
               </span>
             </div>

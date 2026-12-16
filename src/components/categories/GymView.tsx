@@ -310,8 +310,8 @@ export function GymView({
               placeholder="Split (Push Day, Pull Day, Leg Day, Upper)"
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm"
             />
-            <div className="space-y-2">
-              <div className="grid grid-cols-12 gap-1.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)] px-1">
+            <div className="space-y-2.5 max-h-[45vh] overflow-y-auto">
+              <div className="hidden sm:grid grid-cols-12 gap-1.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)] px-1">
                 <span className="col-span-5">Gerakan</span>
                 <span className="col-span-2 text-center">Set</span>
                 <span className="col-span-2 text-center">Reps</span>
@@ -319,55 +319,89 @@ export function GymView({
                 <span className="col-span-1" />
               </div>
               {rows.map((r, i) => (
-                <div key={i} className="grid grid-cols-12 gap-1.5 items-center">
-                  <input
-                    type="text"
-                    required
-                    value={r.name}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((x, j) => (j === i ? { ...x, name: e.target.value } : x))
-                      )
-                    }
-                    className="col-span-5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
-                  />
-                  <input
-                    type="number"
-                    value={r.sets}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((x, j) =>
-                          j === i ? { ...x, sets: Number(e.target.value || 1) } : x
+                <div
+                  key={i}
+                  className="rounded-xl border border-[var(--border-subtle)]/80 bg-[var(--bg-canvas)]/50 p-2.5 sm:p-0 sm:border-0 sm:bg-transparent space-y-2 sm:space-y-0 sm:grid sm:grid-cols-12 sm:gap-1.5 sm:items-center"
+                >
+                  <div className="flex items-center gap-2 sm:col-span-5">
+                    <input
+                      type="text"
+                      required
+                      value={r.name}
+                      placeholder="Nama gerakan (misal: Bench Press)"
+                      onChange={(e) =>
+                        setRows((prev) =>
+                          prev.map((x, j) => (j === i ? { ...x, name: e.target.value } : x))
                         )
-                      )
-                    }
-                    className="col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs font-mono text-center"
-                  />
-                  <input
-                    type="number"
-                    value={r.reps}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((x, j) =>
-                          j === i ? { ...x, reps: Number(e.target.value || 1) } : x
+                      }
+                      className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2 sm:py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRows((prev) =>
+                          prev.length > 1 ? prev.filter((_, j) => j !== i) : prev
                         )
-                      )
-                    }
-                    className="col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs font-mono text-center"
-                  />
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={r.weight}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((x, j) =>
-                          j === i ? { ...x, weight: Number(e.target.value || 0) } : x
-                        )
-                      )
-                    }
-                    className="col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs font-mono text-center"
-                  />
+                      }
+                      className="sm:hidden p-1.5 text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 sm:contents">
+                    <label className="sm:col-span-2 block">
+                      <span className="sm:hidden block text-[10px] text-[var(--text-muted)] mb-0.5">
+                        Set
+                      </span>
+                      <input
+                        type="number"
+                        value={r.sets}
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((x, j) =>
+                              j === i ? { ...x, sets: Number(e.target.value || 1) } : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-2 sm:py-1.5 text-xs font-mono text-center"
+                      />
+                    </label>
+                    <label className="sm:col-span-2 block">
+                      <span className="sm:hidden block text-[10px] text-[var(--text-muted)] mb-0.5">
+                        Reps
+                      </span>
+                      <input
+                        type="number"
+                        value={r.reps}
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((x, j) =>
+                              j === i ? { ...x, reps: Number(e.target.value || 1) } : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-2 sm:py-1.5 text-xs font-mono text-center"
+                      />
+                    </label>
+                    <label className="sm:col-span-2 block">
+                      <span className="sm:hidden block text-[10px] text-[var(--text-muted)] mb-0.5">
+                        Kg
+                      </span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={r.weight}
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((x, j) =>
+                              j === i ? { ...x, weight: Number(e.target.value || 0) } : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-2 sm:py-1.5 text-xs font-mono text-center"
+                      />
+                    </label>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
@@ -375,7 +409,7 @@ export function GymView({
                         prev.length > 1 ? prev.filter((_, j) => j !== i) : prev
                       )
                     }
-                    className="col-span-1 text-[var(--text-muted)] hover:text-rose-500 flex justify-center cursor-pointer"
+                    className="hidden sm:flex sm:col-span-1 text-[var(--text-muted)] hover:text-rose-500 justify-center cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

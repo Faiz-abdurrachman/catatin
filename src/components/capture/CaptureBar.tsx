@@ -284,13 +284,13 @@ export function CaptureBar({
               }
             }}
             rows={compact ? 2 : 3}
-            placeholder="Lempar catatan apa aja (boleh campur aduk, paste screenshot Ctrl+V, atau rekam suara)...&#10;Contoh: kopi 28rb qris, bench press 65kg 3x8, besok kelas kalkulus ruang 401"
+            placeholder="Catat apa aja (boleh campur aduk, suara, atau foto)..."
             className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
         </div>
 
-        {/* Action Toolbar (Thumb-friendly) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 px-3 py-2.5">
+        {/* Action Toolbar (Thumb-friendly, single-line on 360px+) */}
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 px-3 py-2.5">
           <div className="flex items-center gap-1.5">
             {/* Hidden file inputs */}
             <input
@@ -321,7 +321,7 @@ export function CaptureBar({
               <button
                 type="button"
                 onClick={stopRecording}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-rose-600 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-600 cursor-pointer whitespace-nowrap min-h-[38px]"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="font-mono tabular-nums">
@@ -335,7 +335,7 @@ export function CaptureBar({
                 onClick={startRecording}
                 disabled={uploadingMedia || submitting}
                 title="Rekam suara (Voice Note)"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer min-h-[38px]"
               >
                 <Mic className="h-4 w-4 text-rose-500" />
                 <span className="hidden sm:inline">Suara</span>
@@ -348,7 +348,7 @@ export function CaptureBar({
               onClick={() => cameraInputRef.current?.click()}
               disabled={uploadingMedia || submitting || attachments.length >= 4}
               title="Ambil foto struk / papan tulis"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer sm:hidden"
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer sm:hidden min-h-[38px]"
             >
               <Camera className="h-4 w-4 text-sky-500" />
             </button>
@@ -359,7 +359,7 @@ export function CaptureBar({
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingMedia || submitting || attachments.length >= 4}
               title="Upload foto, screenshot, atau audio"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer min-h-[38px]"
             >
               {uploadingMedia ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -370,7 +370,7 @@ export function CaptureBar({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="hidden md:inline text-[11px] text-[var(--text-muted)] font-mono">
               Ctrl+Enter
             </span>
@@ -383,12 +383,12 @@ export function CaptureBar({
                 recording ||
                 (!text.trim() && attachments.length === 0)
               }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-medium text-[var(--accent-solid-fg)] transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 sm:px-4 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer whitespace-nowrap min-h-[38px]"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Merapikan...</span>
+                  <span>Proses...</span>
                 </>
               ) : (
                 <>
@@ -408,24 +408,24 @@ export function CaptureBar({
         </p>
       )}
 
-      {/* Quick try examples when empty */}
+      {/* Quick try examples — single horizontal swipe row on mobile, never wraps into clutter */}
       {!compact && !text && attachments.length === 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[var(--text-muted)] mr-1">
-            Coba cepat:
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <span className="text-[11px] text-[var(--text-muted)] shrink-0 mr-0.5">
+            Contoh:
           </span>
           {QUICK_EXAMPLES.map((ex, i) => (
             <button
               key={i}
               type="button"
               onClick={() => setText(ex)}
-              className="max-w-full truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {i === 0
-                ? "Campur aduk (Kopi + Gym + Kelas)"
+                ? "Kopi + Gym + Kelas"
                 : i === 1
                   ? "Deadline Tugas"
-                  : "Catatan Materi Kuliah"}
+                  : "Catatan Materi"}
             </button>
           ))}
         </div>
