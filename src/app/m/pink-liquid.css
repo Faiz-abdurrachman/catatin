@@ -1,0 +1,332 @@
+/* ==========================================================================
+   FULL-PINK LIQUID GLASS + AGAR-AGAR JELLY THEME
+   Scoped strictly to `.pink-liquid-portal` (Cece Marlika's Meal Prep Portal)
+   so Faiz's main Catatin workspace remains crisp minimalist.
+   ========================================================================== */
+
+.pink-liquid-portal {
+  --pink-bg-canvas: #fdf0f6;
+  --pink-ink-primary: #2b1120;
+  --pink-ink-secondary: #6e425a;
+  --pink-ink-tertiary: #9e6f88;
+
+  /* Full Sakura / Berry Rose Liquid Pink Accent */
+  --pink-accent: #ec4899;
+  --pink-accent-rgb: 236, 72, 153;
+  --pink-accent-light: #f986c0;
+  --pink-accent-deep: #db2777;
+
+  /* Ambient Pastel Full-Pink Refraction Orbs */
+  --pink-orb-1: rgba(244, 114, 182, 0.44);
+  --pink-orb-2: rgba(251, 113, 133, 0.34);
+  --pink-orb-3: rgba(236, 72, 153, 0.28);
+  --pink-orb-3-sec: rgba(249, 168, 212, 0.30);
+
+  min-height: 100vh;
+  color: var(--pink-ink-primary);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(960px 520px at 12% -6%, rgba(244, 114, 182, 0.30), transparent 62%),
+    radial-gradient(880px 520px at 90% 8%, rgba(251, 113, 133, 0.25), transparent 60%),
+    radial-gradient(820px 500px at 50% 98%, rgba(249, 168, 212, 0.32), transparent 62%),
+    linear-gradient(180deg, #fff5f9 0%, #fde8f2 52%, #fce4f0 100%);
+  overflow-x: hidden;
+  position: relative;
+  isolation: isolate;
+}
+
+.pink-mono-num {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layer 2–4: Primary Full-Pink Liquid Glass Surface */
+.pink-liquid-glass {
+  position: relative;
+  border-radius: 26px;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(255, 239, 247, 0.62) 52%,
+    rgba(253, 224, 239, 0.72) 100%
+  );
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(var(--pink-accent-rgb), 0.13),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.72),
+    0 18px 40px -14px rgba(190, 24, 93, 0.18),
+    0 3px 10px -2px rgba(43, 17, 32, 0.05);
+}
+
+.pink-liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.16) 28%,
+    rgba(255, 255, 255, 0) 54%
+  );
+}
+
+/* Nested Rose-Milk Jelly Cushion (Stat Boxes & Menu Rows) */
+.pink-liquid-subcard {
+  position: relative;
+  border-radius: 20px;
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 236, 246, 0.56) 100%
+  );
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 3px rgba(var(--pink-accent-rgb), 0.10),
+    0 8px 20px -8px rgba(190, 24, 93, 0.14);
+}
+
+/* Sticky Frosted Pink Liquid Navigation Bar */
+.pink-liquid-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 247, 251, 0.82) 0%,
+    rgba(253, 232, 243, 0.68) 100%
+  );
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 -1px 0 rgba(var(--pink-accent-rgb), 0.12),
+    0 8px 28px -14px rgba(190, 24, 93, 0.16);
+}
+
+/* Concave Pink Glass Well (Segmented Tab Track) */
+.pink-liquid-well {
+  background: linear-gradient(
+    180deg,
+    rgba(249, 213, 232, 0.54) 0%,
+    rgba(255, 240, 248, 0.68) 100%
+  );
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 2px 6px rgba(190, 24, 93, 0.11),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Sliding Active Tab Liquid Bubble */
+.pink-liquid-tab-bubble {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 238, 247, 0.86) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 3px rgba(var(--pink-accent-rgb), 0.14),
+    0 6px 16px -4px rgba(190, 24, 93, 0.20),
+    0 1px 3px rgba(43, 17, 32, 0.06);
+}
+
+/* Glossy Candy-Pink "Agar-Agar" Primary Button */
+.pink-jelly-btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    #f986c0 0%,
+    #ec4899 52%,
+    #db2777 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  color: #ffffff;
+  box-shadow:
+    inset 0 2.5px 2px rgba(255, 255, 255, 0.58),
+    inset 0 -3px 6px rgba(131, 24, 67, 0.34),
+    0 12px 26px -6px rgba(236, 72, 153, 0.52),
+    0 2px 6px rgba(219, 39, 119, 0.24);
+}
+
+.pink-jelly-btn-primary::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 2px;
+  height: 44%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Glossy Rose-Berry Recording Button */
+.pink-jelly-btn-recording {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #fb7185 0%, #e11d48 55%, #be123c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    inset 0 -3px 6px rgba(136, 19, 55, 0.35),
+    0 12px 28px -6px rgba(225, 29, 72, 0.52);
+}
+
+.pink-jelly-btn-recording::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 2px;
+  height: 42%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Crystal Clear Blush Liquid Glass Secondary Button */
+.pink-jelly-btn-glass {
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 234, 245, 0.68) 100%
+  );
+  backdrop-filter: blur(16px) saturate(185%);
+  -webkit-backdrop-filter: blur(16px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  color: var(--pink-ink-primary);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(var(--pink-accent-rgb), 0.12),
+    0 6px 18px -6px rgba(190, 24, 93, 0.18),
+    0 1px 3px rgba(43, 17, 32, 0.04);
+}
+
+.pink-jelly-btn-glass:hover {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 228, 242, 0.82) 100%
+  );
+}
+
+/* Translucent Jelly Badges (Status & Tags) */
+.pink-badge-soft {
+  background: linear-gradient(
+    155deg,
+    rgba(244, 114, 182, 0.20),
+    rgba(236, 72, 153, 0.10)
+  );
+  border: 1px solid rgba(236, 72, 153, 0.28);
+  color: #9d174d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.pink-badge-belum {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.86),
+    rgba(252, 231, 243, 0.68)
+  );
+  border: 1px solid rgba(244, 114, 182, 0.30);
+  color: #831843;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.pink-badge-dimasak {
+  background: linear-gradient(
+    155deg,
+    rgba(253, 186, 116, 0.30),
+    rgba(251, 146, 60, 0.16)
+  );
+  border: 1px solid rgba(234, 88, 12, 0.28);
+  color: #9a3412;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.pink-badge-terkirim {
+  background: linear-gradient(
+    155deg,
+    rgba(236, 72, 153, 0.22),
+    rgba(219, 39, 119, 0.12)
+  );
+  border: 1px solid rgba(219, 39, 119, 0.34);
+  color: #9d174d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.pink-badge-safe {
+  background: linear-gradient(
+    155deg,
+    rgba(52, 211, 153, 0.22),
+    rgba(16, 185, 129, 0.10)
+  );
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #065f46;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Soft Pink Glass Form Input */
+.pink-glass-input {
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(244, 114, 182, 0.28);
+  color: var(--pink-ink-primary);
+  box-shadow: inset 0 1.5px 3px rgba(190, 24, 93, 0.06);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pink-glass-input:focus {
+  outline: none;
+  border-color: rgba(236, 72, 153, 0.65);
+  box-shadow:
+    0 0 0 3px rgba(236, 72, 153, 0.15),
+    inset 0 1px 2px rgba(190, 24, 93, 0.05);
+}
+
+/* Ambient Drifting Orbs Keyframes (GPU Compositor Only) */
+@keyframes pink-orb-a {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(38px, 26px, 0) scale(1.08); }
+}
+
+@keyframes pink-orb-b {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(-44px, 32px, 0) scale(0.94); }
+}
+
+@keyframes pink-orb-c {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(28px, -30px, 0) scale(1.06); }
+}
+
+.pink-orb-float-a { animation: pink-orb-a 16s ease-in-out infinite; }
+.pink-orb-float-b { animation: pink-orb-b 20s ease-in-out infinite; }
+.pink-orb-float-c { animation: pink-orb-c 18s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pink-orb-float-a,
+  .pink-orb-float-b,
+  .pink-orb-float-c {
+    animation: none !important;
+  }
+}
