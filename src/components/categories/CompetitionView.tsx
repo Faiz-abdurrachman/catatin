@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Globe,
   Link2,
+  MapPin,
   Plus,
   RotateCcw,
   Search,
@@ -124,6 +125,15 @@ type CategoryFilter =
 type DeadlineFilter = "all" | "7d" | "30d" | "tba";
 type FormatFilter = "all" | "Online" | "Hybrid" | "Offline";
 type CostFilter = "all" | "free" | "paid";
+type LocationRegion =
+  | "online"
+  | "indonesia"
+  | "yogyakarta"
+  | "jabodetabek"
+  | "bandung"
+  | "jateng_jatim"
+  | "luar_negeri";
+type LocationFilter = "all" | LocationRegion;
 type EligibilityFilter = "all" | "open_only";
 type SortOption = "deadline" | "newest" | "title";
 
@@ -136,6 +146,186 @@ const CATEGORY_FILTER_OPTIONS: CategoryFilter[] = [
   "Bisnis & Case",
   "KTI & Essay",
 ];
+
+const LOCATION_FILTER_OPTIONS: { id: LocationFilter; label: string }[] = [
+  { id: "all", label: "Semua" },
+  { id: "online", label: "Online" },
+  { id: "indonesia", label: "Indonesia" },
+  { id: "yogyakarta", label: "Yogyakarta" },
+  { id: "jabodetabek", label: "Jabodetabek" },
+  { id: "bandung", label: "Bandung" },
+  { id: "jateng_jatim", label: "Jateng & Jatim" },
+  { id: "luar_negeri", label: "Luar Negeri" },
+];
+
+function getCompetitionLocationInfo(entry: CatatinEntry): {
+  label: string;
+  regions: LocationRegion[];
+} {
+  const meta = entry.metadata || {};
+  const explicitLocation = String(meta.location || "").trim() || null;
+  const format = String(meta.format || "").trim() || null;
+  const organizer = String(meta.organizer || "").trim() || null;
+  const eligibility = String(meta.eligibility || "").trim() || null;
+  const shortFormat = getShortFormatBadge(format || undefined);
+
+  const hay = [
+    explicitLocation || "",
+    format || "",
+    organizer || "",
+    entry.title,
+    eligibility || "",
+    (entry.content_md || "").slice(0, 500),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const regions = new Set<LocationRegion>();
+  if (shortFormat === "Online") regions.add("online");
+
+  let detectedPlace: string | null = null;
+  let isIndonesia = false;
+
+  if (/\byogyakarta\b|\bjogja\b|\bumy\b|\bamikom\b|\bugm\b|\buii\b|\buny\b|\bunu yogyakarta\b|muhammadiyah yogyakarta/.test(hay)) {
+    regions.add("yogyakarta");
+    regions.add("indonesia");
+    isIndonesia = true;
+    if (/\bumy\b|muhammadiyah yogyakarta/.test(hay)) detectedPlace = "Yogyakarta (UMY)";
+    else if (/\bamikom\b/.test(hay)) detectedPlace = "Yogyakarta (Univ. Amikom)";
+    else if (/\bugm\b/.test(hay)) detectedPlace = "Yogyakarta (UGM)";
+    else if (/\buii\b/.test(hay)) detectedPlace = "Yogyakarta (UII)";
+    else detectedPlace = "Yogyakarta";
+  } else if (
+    /\bjakarta\b|\bdepok\b|\bbogor\b|\btangerang\b|\bbekasi\b|\bjabodetabek\b|\bfeb ui\b|\bescape ui\b|\bshare ui\b|\bdwdg_ui\b|universitas indonesia|uin syarif hidayatullah|\bipb\b|gunadarma|\baftech\b|studentsxceos/.test(
+      hay
+    )
+  ) {
+    regions.add("jabodetabek");
+    regions.add("indonesia");
+    isIndonesia = true;
+    if (/uin syarif hidayatullah/.test(hay)) detectedPlace = "Jakarta (UIN Syarif Hidayatullah)";
+    else if (/\baftech\b/.test(hay)) detectedPlace = "Jakarta (AFTECH)";
+    else if (/\bipb\b/.test(hay)) detectedPlace = "Bogor (IPB University)";
+    else if (/gunadarma/.test(hay)) detectedPlace = "Depok (Univ. Gunadarma)";
+    else if (/feb ui|universitas indonesia|escape ui|share ui|dwdg_ui/.test(hay)) {
+      detectedPlace = "Depok / Jakarta (UI)";
+    } else if (/studentsxceos/.test(hay)) detectedPlace = "Jakarta (StudentsxCEOs)";
+    else detectedPlace = "Jabodetabek";
+  } else if (/\bbandung\b|\bitb\b|\bderrick\b|\bipfest\b|\bichec\b|himateka itb|telkom university|\bunpad\b/.test(hay)) {
+    regions.add("bandung");
+    regions.add("indonesia");
+    isIndonesia = true;
+    if (/harvard/.test(hay) && /\bitb\b|bandung/.test(hay)) {
+      detectedPlace = "Bandung (ITB Hub) & Daring";
+    } else if (/\bitb\b|\bderrick\b|\bipfest\b|\bichec\b/.test(hay)) {
+      detectedPlace = "Bandung (ITB)";
+    } else {
+      detectedPlace = "Bandung";
+    }
+  } else if (
+    /\bsemarang\b|\budinus\b|\bdncc\b|\bpolines\b|techcomfest|polytechnic computer club|\bsurabaya\b|upn veteran jawa timur|\bunair\b|ciputra|uc online|\bumsura\b|\bmalang\b|prime\.ub|brawijaya|\bits\b|\bsolo\b|\bsurakarta\b|\bundip\b/.test(
+      hay
+    )
+  ) {
+    regions.add("jateng_jatim");
+    regions.add("indonesia");
+    isIndonesia = true;
+    if (/\budinus\b|\bdncc\b/.test(hay)) detectedPlace = "Semarang (Udinus)";
+    else if (/techcomfest|polytechnic computer club|\bpolines\b/.test(hay)) detectedPlace = "Semarang (Polines)";
+    else if (/upn veteran jawa timur/.test(hay)) detectedPlace = "Surabaya (UPN Veteran Jatim)";
+    else if (/\bunair\b/.test(hay)) detectedPlace = "Surabaya (Unair)";
+    else if (/ciputra|uc online/.test(hay)) detectedPlace = "Surabaya (Univ. Ciputra)";
+    else if (/\bumsura\b/.test(hay)) detectedPlace = "Surabaya (UMSURA)";
+    else if (/prime\.ub|brawijaya|\bmalang\b/.test(hay)) detectedPlace = "Malang (Univ. Brawijaya)";
+    else if (/\bsemarang\b/.test(hay)) detectedPlace = "Semarang";
+    else if (/\bsurabaya\b/.test(hay)) detectedPlace = "Surabaya";
+    else detectedPlace = "Jawa Tengah & Timur";
+  } else if (
+    /\bpadang\b|tekinfo pnp|\baceh\b|lldikti wilayah xiii|\briau\b|\bunri\b|caltex riau|\bpalembang\b|bina darma|\bbali\b|unbi|undiksha|pendidikan ganesha|\bmakassar\b|\bmedan\b|\blampung\b/.test(
+      hay
+    )
+  ) {
+    regions.add("indonesia");
+    isIndonesia = true;
+    if (/\bpadang\b|tekinfo pnp/.test(hay)) detectedPlace = "Padang (Telkom AI Center / PNP)";
+    else if (/\baceh\b|lldikti wilayah xiii/.test(hay)) detectedPlace = "Aceh";
+    else if (/caltex riau/.test(hay)) detectedPlace = "Pekanbaru, Riau (PCR)";
+    else if (/\bunri\b|\briau\b/.test(hay)) detectedPlace = "Pekanbaru, Riau (UNRI)";
+    else if (/bina darma|\bpalembang\b/.test(hay)) detectedPlace = "Palembang (Univ. Bina Darma)";
+    else if (/undiksha|pendidikan ganesha/.test(hay)) detectedPlace = "Bali (Undiksha)";
+    else if (/\bunbi\b|\bbali\b/.test(hay)) detectedPlace = "Bali (Univ. Bali Internasional)";
+    else detectedPlace = "Indonesia";
+  }
+
+  let overseasPlace: string | null = null;
+  if (/stanford/.test(hay)) overseasPlace = "Stanford, California, AS";
+  else if (/caltech|pasadena/.test(hay)) overseasPlace = "Pasadena, California, AS";
+  else if (/uiuc|urbana-champaign|hackillinois/.test(hay)) overseasPlace = "Illinois (UIUC), AS";
+  else if (/cannes|\bfrance\b|prancis/.test(hay)) overseasPlace = "Cannes, Prancis";
+  else if (/hong kong|\bhku\b/.test(hay)) overseasPlace = "Hong Kong (HKU)";
+  else if (/singapore|singapura|\bnaisc\b/.test(hay)) overseasPlace = "Singapura";
+  else if (/thammasat|rangsit|thailand/.test(hay)) overseasPlace = "Rangsit, Thailand (SIIT Thammasat)";
+  else if (/kochi|tinkerspace/.test(hay)) overseasPlace = "Kochi, India";
+  else if (/chennai|ssn hacks|ssn college/.test(hay)) overseasPlace = "Chennai, India (SSN)";
+  else if (/surat|gujarat|scetathon/.test(hay)) overseasPlace = "Surat, Gujarat, India";
+  else if (/coimbatore/.test(hay)) overseasPlace = "Coimbatore, India";
+  else if (/west bank|al-quds/.test(hay)) overseasPlace = "West Bank, Palestina";
+  else if (/\begypt\b|mesir/.test(hay)) overseasPlace = "Mesir (Arab Open Univ.)";
+  else if (/\balgeria\b|aljazair/.test(hay)) overseasPlace = "Aljazair / Global";
+  else if (/são paulo|sao paulo/.test(hay)) overseasPlace = "Global / São Paulo (Online)";
+  else if (/\bindia\b|\bnhai\b|ey techathon/.test(hay)) overseasPlace = "India";
+
+  if (overseasPlace) regions.add("luar_negeri");
+
+  if (!isIndonesia && !overseasPlace) {
+    if (
+      /\bindonesia\b|\bnasional\b|\bkomdigi\b|\bhacktiv8\b|\bmahasiswa\b|\bpelajar\b|\bsiswa sma\b|\bsmk\b|\bpusbisnas\b|\badbis\b|\bnacops\b|\bnaffec\b|\bwise\b|wiranegara|jambore statistika|ioe2027|\brp\s*\d/.test(
+        hay
+      )
+    ) {
+      regions.add("indonesia");
+      isIndonesia = true;
+    } else if (
+      /\bglobal\b|\bworldwide\b|hackquest|ethglobal|microsoft|l'oreal|loreal|\bqnx\b|\baws\b|atlassian|kaggle|\bzoho\b|\bnova\b|clone hackathon|designboat|courtyard/.test(
+        hay
+      )
+    ) {
+      regions.add("luar_negeri");
+    }
+  }
+
+  let label = explicitLocation || "";
+  if (!label) {
+    if (overseasPlace) {
+      label =
+        shortFormat === "Online" && !overseasPlace.toLowerCase().includes("online")
+          ? `Online — ${overseasPlace}`
+          : shortFormat === "Hybrid" && !overseasPlace.toLowerCase().includes("daring")
+            ? `Hybrid — ${overseasPlace}`
+            : overseasPlace;
+    } else if (detectedPlace) {
+      label =
+        shortFormat === "Online"
+          ? `Online — ${detectedPlace}`
+          : shortFormat === "Hybrid" && !detectedPlace.includes("Daring")
+            ? `Hybrid — ${detectedPlace}`
+            : detectedPlace;
+    } else if (regions.has("indonesia")) {
+      label =
+        shortFormat === "Online"
+          ? "Online (Nasional Indonesia)"
+          : shortFormat === "Hybrid"
+            ? "Hybrid (Indonesia)"
+            : "Indonesia";
+    } else if (regions.has("luar_negeri")) {
+      label = shortFormat === "Online" ? "Online (Global)" : "Global / Internasional";
+    } else {
+      label = format || "Online";
+    }
+  }
+
+  return { label, regions: [...regions] };
+}
 
 function getCountdownBadge(
   entry: CatatinEntry,
@@ -361,6 +551,7 @@ interface FormState {
   deadline: string;
   event_date: string;
   format: string;
+  location: string;
   prize: string;
   eligibility: string;
   url: string;
@@ -375,6 +566,7 @@ const EMPTY_FORM: FormState = {
   deadline: "",
   event_date: "",
   format: "Online",
+  location: "",
   prize: "",
   eligibility: "",
   url: "",
@@ -406,6 +598,7 @@ export function CompetitionView({
   const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>("all");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [costFilter, setCostFilter] = useState<CostFilter>("all");
+  const [locationFilter, setLocationFilter] = useState<LocationFilter>("all");
   const [eligibilityFilter, setEligibilityFilter] =
     useState<EligibilityFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("deadline");
@@ -564,6 +757,7 @@ export function CompetitionView({
     (deadlineFilter !== "all" ? 1 : 0) +
     (formatFilter !== "all" ? 1 : 0) +
     (costFilter !== "all" ? 1 : 0) +
+    (locationFilter !== "all" ? 1 : 0) +
     (eligibilityFilter !== "all" ? 1 : 0);
 
   const hasAnyFilter =
@@ -577,6 +771,7 @@ export function CompetitionView({
     setDeadlineFilter("all");
     setFormatFilter("all");
     setCostFilter("all");
+    setLocationFilter("all");
     setEligibilityFilter("all");
     setSortBy("deadline");
     setQuery("");
@@ -614,6 +809,14 @@ export function CompetitionView({
           return false;
         }
 
+        const locInfo = getCompetitionLocationInfo(entry);
+        if (
+          locationFilter !== "all" &&
+          !locInfo.regions.includes(locationFilter)
+        ) {
+          return false;
+        }
+
         if (
           eligibilityFilter === "open_only" &&
           getRestrictionTag(entry.metadata?.eligibility as string | undefined) !==
@@ -624,7 +827,7 @@ export function CompetitionView({
 
         if (!q) return true;
         const meta = entry.metadata || {};
-        const blob = `${entry.title} ${meta.organizer || ""} ${meta.prize || ""} ${meta.format || ""} ${meta.eligibility || ""} ${entry.content_md} ${entry.tags.join(" ")}`.toLowerCase();
+        const blob = `${entry.title} ${meta.organizer || ""} ${meta.prize || ""} ${meta.format || ""} ${locInfo.label} ${meta.eligibility || ""} ${entry.content_md} ${entry.tags.join(" ")}`.toLowerCase();
         return blob.includes(q);
       })
       .sort((a, b) => {
@@ -654,6 +857,7 @@ export function CompetitionView({
     deadlineFilter,
     formatFilter,
     costFilter,
+    locationFilter,
     eligibilityFilter,
     query,
     sortBy,
@@ -698,6 +902,7 @@ export function CompetitionView({
       deadline: String(meta.deadline || "").slice(0, 10),
       event_date: String(meta.event_date || "").slice(0, 10),
       format: String(meta.format || ""),
+      location: String(meta.location || ""),
       prize: String(meta.prize || ""),
       eligibility: String(meta.eligibility || ""),
       url: String(meta.url || ""),
@@ -719,6 +924,7 @@ export function CompetitionView({
         deadline: form.deadline.trim() || undefined,
         event_date: form.event_date.trim() || undefined,
         format: form.format.trim() || undefined,
+        location: form.location.trim() || undefined,
         prize: form.prize.trim() || undefined,
         eligibility: form.eligibility.trim() || undefined,
         url: form.url.trim() || undefined,
@@ -1185,6 +1391,30 @@ export function CompetitionView({
                 </button>
               </div>
             </div>
+
+            <div className="sm:col-span-2 lg:col-span-4 space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)]">
+                <MapPin className="h-3 w-3" />
+                <span>Lokasi</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {LOCATION_FILTER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLocationFilter(opt.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                      locationFilter === opt.id
+                        ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -1546,7 +1776,7 @@ export function CompetitionView({
                 </div>
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <Globe className="h-3 w-3" /> Format / Lokasi
+                    <Globe className="h-3 w-3" /> Format
                   </div>
                   <div className="mt-0.5 text-xs font-semibold truncate">
                     {String(selectedEntry.metadata?.format || "—")}
@@ -1554,9 +1784,17 @@ export function CompetitionView({
                 </div>
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <Award className="h-3 w-3 text-amber-500" /> Hadiah
+                    <MapPin className="h-3 w-3 text-sky-500" /> Lokasi
                   </div>
                   <div className="mt-0.5 text-xs font-semibold truncate">
+                    {getCompetitionLocationInfo(selectedEntry).label}
+                  </div>
+                </div>
+                <div className="col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Award className="h-3 w-3 text-amber-500" /> Hadiah
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold">
                     {String(selectedEntry.metadata?.prize || "—")}
                   </div>
                 </div>
@@ -1773,7 +2011,7 @@ export function CompetitionView({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Format / Lokasi
+                    Format
                   </label>
                   <input
                     type="text"
@@ -1781,24 +2019,39 @@ export function CompetitionView({
                     onChange={(e) =>
                       setForm((f) => ({ ...f, format: e.target.value }))
                     }
-                    placeholder="Online / Offline Jakarta"
+                    placeholder="Online / Hybrid / Offline"
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Hadiah
+                    Lokasi
                   </label>
                   <input
                     type="text"
-                    value={form.prize}
+                    value={form.location}
                     onChange={(e) =>
-                      setForm((f) => ({ ...f, prize: e.target.value }))
+                      setForm((f) => ({ ...f, location: e.target.value }))
                     }
-                    placeholder="Total Rp 25jt / $10k"
+                    placeholder="Yogyakarta / Jakarta / Online (Global)"
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  Hadiah
+                </label>
+                <input
+                  type="text"
+                  value={form.prize}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, prize: e.target.value }))
+                  }
+                  placeholder="Total Rp 25jt / $10k"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                />
               </div>
 
               <div>

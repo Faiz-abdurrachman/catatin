@@ -115,6 +115,7 @@ export interface EntryMetadata {
   event_date?: string;
   deadline?: string;
   format?: string;
+  location?: string;
   prize?: string;
   eligibility?: string;
   register_url?: string;
