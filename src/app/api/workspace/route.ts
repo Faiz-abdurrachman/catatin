@@ -42,7 +42,7 @@ export async function GET() {
   }
 
   const workspace = await fetchUserWorkspaceServer(supabase, auth.user.id, {
-    limit: 100,
+    limit: 250,
     preSignLimit: 20,
   });
 
