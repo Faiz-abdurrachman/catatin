@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
@@ -10,6 +11,43 @@ import { JournalView } from "@/components/categories/JournalView";
 import { ScheduleView } from "@/components/categories/ScheduleView";
 import { StudyView } from "@/components/categories/StudyView";
 import { useCatatin } from "@/lib/store/CatatinContext";
+
+function CategoryViewSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-[var(--bg-subtle)]" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-32 rounded bg-[var(--bg-subtle)]" />
+            <div className="h-3 w-48 rounded bg-[var(--bg-subtle)]" />
+          </div>
+        </div>
+        <div className="h-8 w-24 rounded-xl bg-[var(--bg-subtle)]" />
+      </div>
+      <div className="h-10 rounded-xl bg-[var(--bg-subtle)]" />
+      <div className="space-y-2">
+        <div className="h-16 rounded-2xl bg-[var(--bg-subtle)]" />
+        <div className="h-16 rounded-2xl bg-[var(--bg-subtle)]" />
+        <div className="h-16 rounded-2xl bg-[var(--bg-subtle)]" />
+      </div>
+    </div>
+  );
+}
+
+const CompetitionView = dynamic(
+  () =>
+    import("@/components/categories/CompetitionView").then(
+      (m) => m.CompetitionView
+    ),
+  { ssr: false, loading: () => <CategoryViewSkeleton /> }
+);
+
+const SkillsView = dynamic(
+  () =>
+    import("@/components/categories/SkillsView").then((m) => m.SkillsView),
+  { ssr: false, loading: () => <CategoryViewSkeleton /> }
+);
 
 export default function CategoryDynamicPage() {
   const params = useParams<{ slug: string }>();
@@ -49,6 +87,14 @@ export default function CategoryDynamicPage() {
         </Link>
       </div>
     );
+  }
+
+  // Specialized lazy-loaded views by system slug (before generic collection fallback)
+  if (category.slug === "lomba") {
+    return <CompetitionView category={category} entries={catEntries} />;
+  }
+  if (category.slug === "skills") {
+    return <SkillsView category={category} entries={catEntries} />;
   }
 
   switch (category.template_type) {

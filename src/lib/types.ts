@@ -110,6 +110,20 @@ export interface EntryMetadata {
   url?: string;
   collection_status?: "wishlist" | "in_progress" | "done";
   rating?: number;
+  // Competitions (Lomba)
+  organizer?: string;
+  event_date?: string;
+  deadline?: string;
+  format?: string;
+  prize?: string;
+  eligibility?: string;
+  register_url?: string;
+  competition_status?: "wishlist" | "registered" | "submitted" | "won" | "expired";
+  // Skills & Social Capture
+  topic?: string;
+  source_platform?: string;
+  sender?: string;
+  shared_at?: string;
   [key: string]: unknown;
 }
 

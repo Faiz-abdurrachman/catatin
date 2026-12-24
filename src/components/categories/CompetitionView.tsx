@@ -1,0 +1,1122 @@
+"use client";
+
+import {
+  Award,
+  Calendar,
+  Clock,
+  Edit3,
+  ExternalLink,
+  Globe,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  X,
+  ZoomIn,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { LiteMarkdown } from "@/components/ui/LiteMarkdown";
+import { COLOR_STYLES } from "@/lib/constants";
+import { useCatatin } from "@/lib/store/CatatinContext";
+import type { CatatinEntry, Category, EntryMetadata } from "@/lib/types";
+import { cn, formatWIBDate, getWIBParts } from "@/lib/utils";
+import { CategoryIcon } from "../ui/CategoryIcon";
+
+type CompStatus = "wishlist" | "registered" | "submitted" | "won" | "expired";
+type FilterTab = "open" | "registered" | "all" | "expired";
+
+const STATUS_META: Record<
+  CompStatus,
+  { label: string; pill: string; activeBtn: string }
+> = {
+  wishlist: {
+    label: "Tertarik",
+    pill: "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25",
+    activeBtn: "bg-amber-500 text-white border-amber-500",
+  },
+  registered: {
+    label: "Daftar",
+    pill: "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25",
+    activeBtn: "bg-sky-600 text-white border-sky-600",
+  },
+  submitted: {
+    label: "Submit",
+    pill: "bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25",
+    activeBtn: "bg-violet-600 text-white border-violet-600",
+  },
+  won: {
+    label: "Menang",
+    pill: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+    activeBtn: "bg-emerald-600 text-white border-emerald-600",
+  },
+  expired: {
+    label: "Lewat",
+    pill: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20",
+    activeBtn: "bg-zinc-600 text-white border-zinc-600",
+  },
+};
+
+const CYCLE_ORDER: CompStatus[] = ["wishlist", "registered", "submitted", "won"];
+
+function parseDateOnlyUtc(dateStr?: string): number | null {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(dateStr.trim())) return null;
+  const [y, m, d] = dateStr.trim().slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return Date.UTC(y, m - 1, d);
+}
+
+function diffDaysWib(targetDateStr: string | undefined, todayKey: string): number | null {
+  const targetMs = parseDateOnlyUtc(targetDateStr);
+  const todayMs = parseDateOnlyUtc(todayKey);
+  if (targetMs === null || todayMs === null) return null;
+  return Math.round((targetMs - todayMs) / (1000 * 60 * 60 * 24));
+}
+
+function formatDateOnlyId(dateStr?: string): string {
+  if (!dateStr) return "—";
+  const clean = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return dateStr;
+  const d = new Date(`${clean}T00:00:00+07:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+function getEffectiveStatus(entry: CatatinEntry, todayKey: string): CompStatus {
+  const raw = String(entry.metadata?.competition_status || "wishlist") as CompStatus;
+  if (raw === "won") return "won";
+  if (raw === "expired") return "expired";
+  const target =
+    (entry.metadata?.deadline as string | undefined) ||
+    (entry.metadata?.event_date as string | undefined);
+  const diff = diffDaysWib(target, todayKey);
+  if (diff !== null && diff < 0 && raw === "wishlist") {
+    return "expired";
+  }
+  return raw in STATUS_META ? raw : "wishlist";
+}
+
+function getCountdownBadge(
+  entry: CatatinEntry,
+  todayKey: string
+): { label: string; className: string; sortDays: number } {
+  const target =
+    (entry.metadata?.deadline as string | undefined) ||
+    (entry.metadata?.event_date as string | undefined);
+  const diff = diffDaysWib(target, todayKey);
+
+  if (diff === null) {
+    return {
+      label: "TBD",
+      className: "bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-subtle)]",
+      sortDays: 9999,
+    };
+  }
+  if (diff < 0) {
+    return {
+      label: "Lewat",
+      className: "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border-zinc-500/20",
+      sortDays: 10000 - diff,
+    };
+  }
+  if (diff === 0) {
+    return {
+      label: "Hari ini!",
+      className: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 font-semibold",
+      sortDays: 0,
+    };
+  }
+  if (diff === 1) {
+    return {
+      label: "Besok!",
+      className: "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25 font-semibold",
+      sortDays: 1,
+    };
+  }
+  if (diff <= 7) {
+    return {
+      label: `H-${diff}`,
+      className: "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25 font-semibold",
+      sortDays: diff,
+    };
+  }
+  return {
+    label: `H-${diff}`,
+    className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+    sortDays: diff,
+  };
+}
+
+function getShortFormatBadge(format?: string): string | null {
+  if (!format) return null;
+  const lower = format.toLowerCase();
+  if (lower.includes("hybrid")) return "Hybrid";
+  if (lower.includes("offline") || lower.includes("onsite")) return "Offline";
+  if (lower.includes("online") || lower.includes("virtual")) return "Online";
+  return format.slice(0, 12);
+}
+
+function isSafeExternalUrl(url?: string): url is string {
+  if (!url) return false;
+  return url.startsWith("https://") || url.startsWith("http://");
+}
+
+interface FormState {
+  title: string;
+  organizer: string;
+  deadline: string;
+  event_date: string;
+  format: string;
+  prize: string;
+  eligibility: string;
+  url: string;
+  register_url: string;
+  competition_status: CompStatus;
+  content_md: string;
+}
+
+const EMPTY_FORM: FormState = {
+  title: "",
+  organizer: "",
+  deadline: "",
+  event_date: "",
+  format: "Online",
+  prize: "",
+  eligibility: "",
+  url: "",
+  register_url: "",
+  competition_status: "wishlist",
+  content_md: "",
+};
+
+export function CompetitionView({
+  category,
+  entries,
+}: {
+  category: Category;
+  entries: CatatinEntry[];
+}) {
+  const { createQuickEntry, updateEntry, deleteEntry } = useCatatin();
+  const todayKey = getWIBParts(new Date()).dateKey;
+
+  const [tab, setTab] = useState<FilterTab>("open");
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("entry");
+  });
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<CatatinEntry | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [signedMap, setSignedMap] = useState<Record<string, string>>({});
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  const colorStyle = COLOR_STYLES[category.color] || COLOR_STYLES.amber;
+
+  const selectedEntry = useMemo(
+    () => (selectedId ? entries.find((e) => e.id === selectedId) || null : null),
+    [entries, selectedId]
+  );
+
+  // On-demand media signing when opening detail sheet for older entries
+  useEffect(() => {
+    if (!selectedEntry) return;
+    const missing = selectedEntry.media
+      .filter((m) => !m.url && m.storage_path && !m.storage_path.startsWith("local/"))
+      .map((m) => m.storage_path);
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    fetch("/api/media/sign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: missing }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.urls) {
+          setSignedMap((prev) => ({ ...prev, ...data.urls }));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEntry]);
+
+  const stats = useMemo(() => {
+    let open = 0;
+    let registered = 0;
+    let won = 0;
+    let expired = 0;
+    for (const e of entries) {
+      const st = getEffectiveStatus(e, todayKey);
+      if (st === "expired") expired++;
+      else open++;
+      if (st === "registered" || st === "submitted" || st === "won") registered++;
+      if (st === "won") won++;
+    }
+    return { open, registered, won, expired };
+  }, [entries, todayKey]);
+
+  const filteredEntries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return entries
+      .filter((entry) => {
+        const st = getEffectiveStatus(entry, todayKey);
+        if (tab === "open" && st === "expired") return false;
+        if (
+          tab === "registered" &&
+          st !== "registered" &&
+          st !== "submitted" &&
+          st !== "won"
+        ) {
+          return false;
+        }
+        if (tab === "expired" && st !== "expired") return false;
+
+        if (!q) return true;
+        const meta = entry.metadata || {};
+        const blob = `${entry.title} ${meta.organizer || ""} ${meta.prize || ""} ${meta.format || ""} ${meta.eligibility || ""} ${entry.content_md} ${entry.tags.join(" ")}`.toLowerCase();
+        return blob.includes(q);
+      })
+      .sort((a, b) => {
+        if (tab === "expired") {
+          return (
+            new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
+          );
+        }
+        const ca = getCountdownBadge(a, todayKey).sortDays;
+        const cb = getCountdownBadge(b, todayKey).sortDays;
+        if (ca !== cb) return ca - cb;
+        return (
+          new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
+        );
+      });
+  }, [entries, query, tab, todayKey]);
+
+  const cycleStatus = async (entry: CatatinEntry) => {
+    const current = getEffectiveStatus(entry, todayKey);
+    const idx = CYCLE_ORDER.indexOf(current);
+    const next: CompStatus =
+      idx >= 0 ? CYCLE_ORDER[(idx + 1) % CYCLE_ORDER.length] : "wishlist";
+    await updateEntry(entry.id, {
+      metadata: {
+        ...entry.metadata,
+        competition_status: next,
+      },
+    });
+  };
+
+  const setStatusDirect = async (entry: CatatinEntry, next: CompStatus) => {
+    await updateEntry(entry.id, {
+      metadata: {
+        ...entry.metadata,
+        competition_status: next,
+      },
+    });
+  };
+
+  const openAddModal = () => {
+    setEditingEntry(null);
+    setForm(EMPTY_FORM);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (entry: CatatinEntry) => {
+    const meta = entry.metadata || {};
+    setEditingEntry(entry);
+    setForm({
+      title: entry.title,
+      organizer: String(meta.organizer || ""),
+      deadline: String(meta.deadline || "").slice(0, 10),
+      event_date: String(meta.event_date || "").slice(0, 10),
+      format: String(meta.format || ""),
+      prize: String(meta.prize || ""),
+      eligibility: String(meta.eligibility || ""),
+      url: String(meta.url || ""),
+      register_url: String(meta.register_url || ""),
+      competition_status: getEffectiveStatus(entry, todayKey),
+      content_md: entry.content_md || "",
+    });
+    setModalOpen(true);
+  };
+
+  const handleSaveForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    setSaving(true);
+    try {
+      const nextMeta: EntryMetadata = {
+        ...(editingEntry?.metadata || {}),
+        organizer: form.organizer.trim() || undefined,
+        deadline: form.deadline.trim() || undefined,
+        event_date: form.event_date.trim() || undefined,
+        format: form.format.trim() || undefined,
+        prize: form.prize.trim() || undefined,
+        eligibility: form.eligibility.trim() || undefined,
+        url: form.url.trim() || undefined,
+        register_url: form.register_url.trim() || undefined,
+        competition_status: form.competition_status,
+      };
+
+      if (editingEntry) {
+        await updateEntry(editingEntry.id, {
+          title: form.title.trim(),
+          content_md: form.content_md.trim(),
+          metadata: nextMeta,
+        });
+      } else {
+        await createQuickEntry({
+          temp_id: `lomba-${Date.now()}`,
+          category_slug: category.slug,
+          title: form.title.trim(),
+          content_md: form.content_md.trim(),
+          occurred_at: new Date().toISOString(),
+          tags: ["lomba"],
+          metadata: nextMeta,
+          attach_media_indices: [],
+        });
+      }
+      setModalOpen(false);
+      setEditingEntry(null);
+      setForm(EMPTY_FORM);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (entry: CatatinEntry) => {
+    if (!confirm(`Hapus lomba "${entry.title}" permanen?`)) return;
+    await deleteEntry(entry.id);
+    setSelectedId(null);
+  };
+
+  const selectedImages = useMemo(
+    () =>
+      (selectedEntry?.media || [])
+        .filter((m) => m.media_type === "image")
+        .map((m) => ({
+          ...m,
+          url: m.url || signedMap[m.storage_path],
+        }))
+        .filter((m) => Boolean(m.url)),
+    [selectedEntry, signedMap]
+  );
+
+  return (
+    <div className="space-y-4 min-w-0">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <div
+            className={cn(
+              "mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl shrink-0",
+              colorStyle.iconBg,
+              colorStyle.iconText
+            )}
+          >
+            <CategoryIcon name={category.icon} className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight truncate">
+              {category.name}
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)] truncate">
+              Tracker hackathon, lomba & deadline pendaftaran
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] shrink-0 cursor-pointer whitespace-nowrap"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span className="sm:hidden">Lomba</span>
+          <span className="hidden sm:inline">Tambah Lomba</span>
+        </button>
+      </div>
+
+      {/* Compact 4-Stat Strip */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 sm:p-3 min-w-0">
+          <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] truncate">
+            Buka
+          </div>
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+            {stats.open}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 sm:p-3 min-w-0">
+          <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] truncate">
+            Daftar
+          </div>
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-sky-600 dark:text-sky-400">
+            {stats.registered}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 sm:p-3 min-w-0">
+          <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] truncate">
+            Menang
+          </div>
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+            {stats.won}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 sm:p-3 min-w-0">
+          <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] truncate">
+            Lewat
+          </div>
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[var(--text-muted)]">
+            {stats.expired}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs + Inline Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="grid grid-cols-4 sm:inline-flex gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+          {(
+            [
+              { id: "open", label: "Buka" },
+              { id: "registered", label: "Daftar" },
+              { id: "all", label: "Semua" },
+              { id: "expired", label: "Lewat" },
+            ] as { id: FilterTab; label: string }[]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer text-center whitespace-nowrap",
+                tab === t.id
+                  ? "bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari lomba, penyelenggara..."
+            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-3 py-1.5 text-xs focus:border-[var(--border-strong)] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Compact 1-Table / Clean List */}
+      {filteredEntries.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] py-12 px-4 text-center space-y-2">
+          <Trophy className="h-7 w-7 mx-auto text-[var(--text-muted)]" />
+          <div className="text-sm font-medium">Belum ada lomba di tab ini</div>
+          <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
+            Share link poster IG / Devpost / DoraHacks ke Catatin atau klik Tambah Lomba.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+          {filteredEntries.map((entry) => {
+            const st = getEffectiveStatus(entry, todayKey);
+            const stMeta = STATUS_META[st];
+            const countdown = getCountdownBadge(entry, todayKey);
+            const organizer = String(entry.metadata?.organizer || "").trim();
+            const fmtBadge = getShortFormatBadge(
+              entry.metadata?.format as string | undefined
+            );
+            const prize = String(entry.metadata?.prize || "").trim();
+
+            return (
+              <div
+                key={entry.id}
+                onClick={() => setSelectedId(entry.id)}
+                className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 hover:bg-[var(--bg-subtle)]/40 cursor-pointer min-w-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] sm:text-sm font-semibold text-[var(--text-primary)] truncate">
+                    {entry.title}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] min-w-0">
+                    <span className="truncate">
+                      {organizer || formatDateOnlyId((entry.metadata?.deadline as string) || (entry.metadata?.event_date as string)) || "Umum"}
+                    </span>
+                    {fmtBadge && (
+                      <span className="shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                        {fmtBadge}
+                      </span>
+                    )}
+                    {prize && (
+                      <span className="hidden sm:inline shrink-0 truncate max-w-[140px] text-amber-600 dark:text-amber-400 font-medium">
+                        · {prize}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={cn(
+                      "rounded-lg border px-1.5 sm:px-2 py-1 text-[10px] font-mono tabular-nums whitespace-nowrap",
+                      countdown.className
+                    )}
+                  >
+                    {countdown.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      cycleStatus(entry);
+                    }}
+                    title="Tap untuk ubah status"
+                    className={cn(
+                      "rounded-lg border px-2 py-1 text-[10px] sm:text-[11px] font-medium whitespace-nowrap cursor-pointer min-h-[28px]",
+                      stMeta.pill
+                    )}
+                  >
+                    {stMeta.label}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Detail Sheet / Drawer */}
+      {selectedEntry && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/50"
+          onClick={() => setSelectedId(null)}
+        >
+          <div
+            className="h-full w-full max-w-xl bg-[var(--bg-surface)] border-l border-[var(--border-subtle)] shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sheet Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 sm:px-5 py-3.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Trophy className="h-4 w-4 text-amber-500 shrink-0" />
+                <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+                  Detail Lomba
+                </span>
+                <span
+                  className={cn(
+                    "rounded-md border px-1.5 py-0.5 text-[10px] font-mono tabular-nums shrink-0",
+                    getCountdownBadge(selectedEntry, todayKey).className
+                  )}
+                >
+                  {getCountdownBadge(selectedEntry, todayKey).label}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(selectedEntry)}
+                  title="Edit info lomba"
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Edit3 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(selectedEntry)}
+                  title="Hapus lomba"
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Sheet Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              <div>
+                <h2 className="text-lg sm:text-xl font-semibold tracking-tight leading-snug">
+                  {selectedEntry.title}
+                </h2>
+                {selectedEntry.metadata?.organizer && (
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    oleh <strong className="text-[var(--text-primary)]">{String(selectedEntry.metadata.organizer)}</strong>
+                  </p>
+                )}
+              </div>
+
+              {/* Poster Image(s) */}
+              {selectedImages.length > 0 && (
+                <div className="space-y-2">
+                  <div
+                    className={cn(
+                      "grid gap-2",
+                      selectedImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                    )}
+                  >
+                    {selectedImages.map((img) => (
+                      <button
+                        key={img.id}
+                        type="button"
+                        onClick={() => setLightboxUrl(img.url || null)}
+                        className="group relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] cursor-pointer"
+                      >
+                        <img
+                          src={img.url}
+                          alt={img.file_name || "Poster lomba"}
+                          loading="lazy"
+                          decoding="async"
+                          className="max-h-72 w-full object-contain bg-[var(--bg-canvas)]"
+                        />
+                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[10px] font-medium text-white">
+                          <ZoomIn className="h-3 w-3" /> Zoom
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Status Selector Pills */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Status Partisipasi
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    ["wishlist", "registered", "submitted", "won", "expired"] as CompStatus[]
+                  ).map((st) => {
+                    const active = getEffectiveStatus(selectedEntry, todayKey) === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setStatusDirect(selectedEntry, st)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors",
+                          active
+                            ? STATUS_META[st].activeBtn
+                            : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                        )}
+                      >
+                        {STATUS_META[st].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Action Buttons: Buka Post Asli & Link Daftar */}
+              {(isSafeExternalUrl(selectedEntry.metadata?.url as string | undefined) ||
+                isSafeExternalUrl(
+                  selectedEntry.metadata?.register_url as string | undefined
+                )) && (
+                <div className="flex flex-wrap gap-2">
+                  {isSafeExternalUrl(
+                    selectedEntry.metadata?.register_url as string | undefined
+                  ) && (
+                    <a
+                      href={String(selectedEntry.metadata.register_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] min-w-[130px]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Link Daftar
+                    </a>
+                  )}
+                  {isSafeExternalUrl(
+                    selectedEntry.metadata?.url as string | undefined
+                  ) && (
+                    <a
+                      href={String(selectedEntry.metadata.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] min-w-[130px]"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      Buka Post Asli
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* Structured Info Grid */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Clock className="h-3 w-3" /> Deadline
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold truncate">
+                    {formatDateOnlyId(selectedEntry.metadata?.deadline as string | undefined)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Calendar className="h-3 w-3" /> Tanggal Acara
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold truncate">
+                    {formatDateOnlyId(
+                      selectedEntry.metadata?.event_date as string | undefined
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Globe className="h-3 w-3" /> Format / Lokasi
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold truncate">
+                    {String(selectedEntry.metadata?.format || "—")}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Award className="h-3 w-3 text-amber-500" /> Hadiah
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold truncate">
+                    {String(selectedEntry.metadata?.prize || "—")}
+                  </div>
+                </div>
+                <div className="col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 min-w-0">
+                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Users className="h-3 w-3" /> Eligibility / Syarat
+                  </div>
+                  <div className="mt-0.5 text-xs font-medium">
+                    {String(selectedEntry.metadata?.eligibility || "—")}
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Summary */}
+              {selectedEntry.ai_summary && (
+                <div className="rounded-xl border border-amber-500/20 bg-amber-500/6 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300 mb-1">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Ringkasan AI
+                  </div>
+                  <p className="leading-relaxed">{selectedEntry.ai_summary}</p>
+                </div>
+              )}
+
+              {/* Markdown Notes */}
+              {selectedEntry.content_md && (
+                <div className="catatin-prose border-t border-[var(--border-subtle)] pt-3">
+                  <LiteMarkdown content={selectedEntry.content_md} />
+                </div>
+              )}
+
+              {/* Audit / Sender Log */}
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] space-y-1">
+                <div className="font-semibold text-[var(--text-secondary)]">
+                  Log Sumber & Catatan
+                </div>
+                {(selectedEntry.metadata?.source_platform ||
+                  selectedEntry.metadata?.sender) && (
+                  <div>
+                    Sumber:{" "}
+                    <strong className="text-[var(--text-primary)]">
+                      {String(selectedEntry.metadata?.source_platform || "web")}
+                    </strong>
+                    {selectedEntry.metadata?.sender && (
+                      <>
+                        {" "}
+                        · Pengirim/Akun:{" "}
+                        <strong className="text-[var(--text-primary)]">
+                          {String(selectedEntry.metadata.sender)}
+                        </strong>
+                      </>
+                    )}
+                  </div>
+                )}
+                {selectedEntry.metadata?.shared_at && (
+                  <div>
+                    Dibagikan pada:{" "}
+                    {formatWIBDate(String(selectedEntry.metadata.shared_at), {
+                      withTime: true,
+                    })}
+                  </div>
+                )}
+                <div>
+                  Ditambahkan ·{" "}
+                  {formatWIBDate(
+                    selectedEntry.created_at || selectedEntry.occurred_at,
+                    { withTime: true }
+                  )}
+                </div>
+                {selectedEntry.updated_at &&
+                  selectedEntry.created_at &&
+                  Math.abs(
+                    new Date(selectedEntry.updated_at).getTime() -
+                      new Date(selectedEntry.created_at).getTime()
+                  ) > 5000 && (
+                    <div>
+                      Terakhir diubah ·{" "}
+                      {formatWIBDate(selectedEntry.updated_at, { withTime: true })}
+                    </div>
+                  )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Poster Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Poster lomba ukuran penuh"
+            className="max-h-[90vh] max-w-[95vw] rounded-xl object-contain"
+          />
+        </div>
+      )}
+
+      {/* Quick Add / Edit Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveForm}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+              <h3 className="text-sm font-semibold">
+                {editingEntry ? "Edit Info Lomba" : "Tambah Lomba Baru"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 text-[var(--text-muted)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  Nama Lomba / Hackathon *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                  placeholder="Contoh: ETHGlobal Bangkok / GEMASTIK 2026"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--border-strong)] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Penyelenggara
+                  </label>
+                  <input
+                    type="text"
+                    value={form.organizer}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, organizer: e.target.value }))
+                    }
+                    placeholder="HMIF ITB / @devpost"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={form.competition_status}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        competition_status: e.target.value as CompStatus,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  >
+                    <option value="wishlist">Tertarik</option>
+                    <option value="registered">Daftar</option>
+                    <option value="submitted">Submit</option>
+                    <option value="won">Menang</option>
+                    <option value="expired">Lewat</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Deadline Daftar
+                  </label>
+                  <input
+                    type="date"
+                    value={form.deadline}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, deadline: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Tanggal Acara
+                  </label>
+                  <input
+                    type="date"
+                    value={form.event_date}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, event_date: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Format / Lokasi
+                  </label>
+                  <input
+                    type="text"
+                    value={form.format}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, format: e.target.value }))
+                    }
+                    placeholder="Online / Offline Jakarta"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Hadiah
+                  </label>
+                  <input
+                    type="text"
+                    value={form.prize}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, prize: e.target.value }))
+                    }
+                    placeholder="Total Rp 25jt / $10k"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  Eligibility / Syarat
+                </label>
+                <input
+                  type="text"
+                  value={form.eligibility}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, eligibility: e.target.value }))
+                  }
+                  placeholder="Mahasiswa Umum · Tim 2-3 orang"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Link Post Asli
+                  </label>
+                  <input
+                    type="url"
+                    value={form.url}
+                    onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+                    placeholder="https://instagram.com/p/..."
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Link Daftar
+                  </label>
+                  <input
+                    type="url"
+                    value={form.register_url}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, register_url: e.target.value }))
+                    }
+                    placeholder="https://devpost.com/..."
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  Catatan / Timeline / Rules
+                </label>
+                <textarea
+                  rows={3}
+                  value={form.content_md}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, content_md: e.target.value }))
+                  }
+                  placeholder="Ringkasan track, ide tim, catatan penting..."
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border-subtle)] px-5 py-3 flex justify-end gap-2 safe-pb">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !form.title.trim()}
+                className="rounded-xl bg-[var(--accent-solid)] px-5 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] disabled:opacity-40 cursor-pointer"
+              >
+                {saving ? "Menyimpan..." : editingEntry ? "Simpan Perubahan" : "Simpan Lomba"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

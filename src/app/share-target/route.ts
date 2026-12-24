@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 
         if (batch?.id) {
           return NextResponse.redirect(
-            `${origin}/?shareBatch=${batch.id}`,
+            `${origin}/?shareBatch=${batch.id}&autoAnalyze=1`,
             303
           );
         }
@@ -76,8 +76,12 @@ export async function POST(request: Request) {
     }
 
     const params = new URLSearchParams();
-    if (combinedText) params.set("sharedText", combinedText.slice(0, 1500));
-    return NextResponse.redirect(`${origin}/?${params.toString()}`, 303);
+    if (combinedText) {
+      params.set("sharedText", combinedText.slice(0, 1500));
+      params.set("autoAnalyze", "1");
+    }
+    const qs = params.toString();
+    return NextResponse.redirect(qs ? `${origin}/?${qs}` : `${origin}/`, 303);
   } catch (err) {
     console.error("[Share Target Error]", err);
     return NextResponse.redirect(`${origin}/`, 303);

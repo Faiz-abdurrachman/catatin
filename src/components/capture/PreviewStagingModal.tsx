@@ -3,7 +3,9 @@
 import {
   CalendarDays,
   Check,
+  Code2,
   Dumbbell,
+  ExternalLink,
   Loader2,
   Plus,
   Sparkles,
@@ -24,6 +26,15 @@ import {
   toLocalDateTimeInputValue,
 } from "@/lib/utils";
 
+const SKILL_TOPIC_OPTIONS = [
+  "Vibe Coding",
+  "AI Tools",
+  "Web3",
+  "Dev",
+  "Design",
+  "Knowledge",
+] as const;
+
 export function PreviewStagingModal({
   onCommitted,
 }: {
@@ -41,11 +52,36 @@ export function PreviewStagingModal({
   const [items, setItems] = useState<TriagePreviewItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (activePreviewBatch) {
       setItems(activePreviewBatch.ai_preview_json || []);
       setError(null);
+      const missingPaths = (activePreviewBatch.raw_media || [])
+        .filter(
+          (m) =>
+            !m.url && m.storage_path && !m.storage_path.startsWith("local/")
+        )
+        .map((m) => m.storage_path);
+      if (missingPaths.length > 0) {
+        let cancelled = false;
+        fetch("/api/media/sign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths: missingPaths }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!cancelled && data?.urls) {
+              setSignedUrls((prev) => ({ ...prev, ...data.urls }));
+            }
+          })
+          .catch(() => {});
+        return () => {
+          cancelled = true;
+        };
+      }
     }
   }, [activePreviewBatch]);
 
@@ -227,6 +263,118 @@ export function PreviewStagingModal({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
+
+                  {/* 1-Tap Category Quick Override Pills */}
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                    {categories
+                      .filter((c) => c.is_system)
+                      .map((c) => {
+                        const active = item.category_slug === c.slug;
+                        const cStyle = COLOR_STYLES[c.color] || COLOR_STYLES.slate;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              updateItem(idx, (prev) => ({
+                                ...prev,
+                                category_slug: c.slug,
+                                approve_new_category: false,
+                                metadata:
+                                  c.slug === "lomba"
+                                    ? {
+                                        competition_status: "wishlist",
+                                        ...prev.metadata,
+                                      }
+                                    : c.slug === "skills"
+                                      ? {
+                                          topic: "Knowledge",
+                                          collection_status: "wishlist",
+                                          ...prev.metadata,
+                                        }
+                                      : prev.metadata,
+                                finance:
+                                  c.slug === "keuangan" && !prev.finance
+                                    ? {
+                                        tx_type: "expense",
+                                        amount_idr: 0,
+                                        wallet_name:
+                                          wallets[0]?.name || "QRIS / GoPay",
+                                        sub_category: "Lainnya",
+                                        merchant: prev.title,
+                                      }
+                                    : prev.finance,
+                                gym:
+                                  c.slug === "gym" && !prev.gym
+                                    ? {
+                                        split_name: "Workout",
+                                        total_volume: 0,
+                                        exercises: [
+                                          {
+                                            exercise_name: "Latihan",
+                                            normalized_name: "latihan",
+                                            sets: 3,
+                                            reps: 10,
+                                            weight_kg: 0,
+                                            estimated_1rm: 0,
+                                            is_pr: false,
+                                          },
+                                        ],
+                                      }
+                                    : prev.gym,
+                                schedule:
+                                  c.slug === "jadwal" && !prev.schedule
+                                    ? {
+                                        schedule_kind: "one_time_event",
+                                        is_completed: false,
+                                      }
+                                    : prev.schedule,
+                              }))
+                            }
+                            className={cn(
+                              "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer transition-colors",
+                              active
+                                ? cStyle.badge
+                                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            )}
+                          >
+                            {c.name}
+                          </button>
+                        );
+                      })}
+                  </div>
+
+                  {/* Attached Poster / Image Thumbnail Preview */}
+                  {(() => {
+                    const attachedImgs = (item.attach_media_indices || [])
+                      .map((mIdx) => activePreviewBatch.raw_media?.[mIdx])
+                      .filter(
+                        (m): m is NonNullable<typeof m> =>
+                          Boolean(m && m.media_type === "image")
+                      )
+                      .map((m) => ({
+                        ...m,
+                        resolvedUrl: m.url || signedUrls[m.storage_path],
+                      }))
+                      .filter((m) => Boolean(m.resolvedUrl));
+                    if (attachedImgs.length === 0) return null;
+                    return (
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                        {attachedImgs.map((img) => (
+                          <div
+                            key={img.storage_path}
+                            className="relative shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                          >
+                            <img
+                              src={img.resolvedUrl}
+                              alt={img.file_name || "Poster"}
+                              className="h-24 w-24 object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   {/* AI Suggested New Custom Category Callout */}
                   {item.suggested_category && (
@@ -601,6 +749,193 @@ export function PreviewStagingModal({
                       <div className="col-span-2 sm:col-span-4 text-[11px] text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1">
                         <CalendarDays className="h-3 w-3" />
                         Terhubung ke Telegram Morning Brief 06:30 WIB.
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Structured Competition (Lomba) Quick Editor */}
+                  {item.category_slug === "lomba" && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-2.5">
+                      <div>
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          Penyelenggara
+                        </label>
+                        <input
+                          type="text"
+                          value={String(item.metadata?.organizer || "")}
+                          placeholder="@penyelenggara"
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                organizer: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          Deadline
+                        </label>
+                        <input
+                          type="date"
+                          value={String(item.metadata?.deadline || "").slice(0, 10)}
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                deadline: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          Format
+                        </label>
+                        <input
+                          type="text"
+                          value={String(item.metadata?.format || "")}
+                          placeholder="Online / Offline"
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                format: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          Hadiah
+                        </label>
+                        <input
+                          type="text"
+                          value={String(item.metadata?.prize || "")}
+                          placeholder="Total Rp / $"
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                prize: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          URL Post / Link Daftar
+                        </label>
+                        <input
+                          type="url"
+                          value={String(
+                            item.metadata?.register_url || item.metadata?.url || ""
+                          )}
+                          placeholder="https://..."
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                ...(prev.metadata?.register_url
+                                  ? { register_url: e.target.value }
+                                  : { url: e.target.value }),
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-3 flex items-center justify-between text-[11px] text-amber-700 dark:text-amber-300">
+                        <span className="inline-flex items-center gap-1">
+                          <Trophy className="h-3 w-3" />
+                          Countdown otomatis aktif di tab Lomba.
+                        </span>
+                        {typeof item.metadata?.url === "string" &&
+                          item.metadata.url.startsWith("http") && (
+                            <a
+                              href={item.metadata.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 underline"
+                            >
+                              Post <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Structured Skills & Vibe Coding Quick Editor */}
+                  {item.category_slug === "skills" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-teal-500/20 bg-teal-500/5 p-2.5">
+                      <div>
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          Topik
+                        </label>
+                        <select
+                          value={
+                            SKILL_TOPIC_OPTIONS.includes(
+                              String(item.metadata?.topic || "Knowledge") as (typeof SKILL_TOPIC_OPTIONS)[number]
+                            )
+                              ? String(item.metadata?.topic || "Knowledge")
+                              : "Knowledge"
+                          }
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                topic: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        >
+                          {SKILL_TOPIC_OPTIONS.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                          URL Sumber
+                        </label>
+                        <input
+                          type="url"
+                          value={String(item.metadata?.url || "")}
+                          placeholder="https://..."
+                          onChange={(e) =>
+                            updateItem(idx, (prev) => ({
+                              ...prev,
+                              metadata: {
+                                ...prev.metadata,
+                                url: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-3 text-[11px] text-teal-700 dark:text-teal-300 inline-flex items-center gap-1">
+                        <Code2 className="h-3 w-3" />
+                        Tersimpan di Skills & Vibe Coding
+                        {item.metadata?.sender ? ` · ${String(item.metadata.sender)}` : ""}
                       </div>
                     </div>
                   )}

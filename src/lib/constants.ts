@@ -56,6 +56,28 @@ export const CORE_CATEGORIES: Omit<Category, "id" | "user_id">[] = [
     is_system: true,
     sort_order: 5,
   },
+  {
+    slug: "lomba",
+    name: "Lomba",
+    icon: "Trophy",
+    color: "amber",
+    template_type: "collection",
+    ai_description:
+      "Info lomba, hackathon, kompetisi coding/AI/Web3/UI-UX/Business Plan/KTI/CTF/Olimpiade, beasiswa/grant/fellowship ber-deadline, serta poster atau link pendaftaran kompetisi.",
+    is_system: true,
+    sort_order: 6,
+  },
+  {
+    slug: "skills",
+    name: "Skills & Vibe Coding",
+    icon: "Code2",
+    color: "teal",
+    template_type: "collection",
+    ai_description:
+      "Tips vibe coding, AI tools/agents/MCP/prompts, tutorial pemrograman, trik Web3/Solidity/Frontend/Backend, repo GitHub, UI/UX tips, dan ilmu teknis.",
+    is_system: true,
+    sort_order: 7,
+  },
 ];
 
 export const DEFAULT_WALLETS: Omit<Wallet, "id" | "user_id">[] = [
@@ -207,6 +229,7 @@ export const AVAILABLE_ICONS = [
   "Dumbbell",
   "CalendarDays",
   "BookOpen",
+  "Trophy",
   "Sparkles",
   "CheckSquare",
   "Activity",

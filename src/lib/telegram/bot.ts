@@ -165,6 +165,29 @@ export function formatTelegramPreview(
       const jam = item.schedule.start_time ? ` · ${item.schedule.start_time}` : "";
       lines.push(`   📅 ${escapeHtml(item.schedule.schedule_kind)}${escapeHtml(jam)}${escapeHtml(loc)}`);
     }
+    if (item.category_slug === "lomba") {
+      const org = item.metadata?.organizer ? String(item.metadata.organizer) : "";
+      const dl = item.metadata?.deadline || item.metadata?.event_date;
+      const prize = item.metadata?.prize ? String(item.metadata.prize) : "";
+      const metaBits = [
+        org,
+        dl ? `DL: ${String(dl)}` : "",
+        prize ? `Hadiah: ${prize}` : "",
+      ].filter(Boolean);
+      if (metaBits.length > 0) {
+        lines.push(`   🏆 ${escapeHtml(metaBits.join(" · "))}`);
+      }
+    }
+    if (item.category_slug === "skills") {
+      const topic = item.metadata?.topic ? String(item.metadata.topic) : "";
+      const platform = item.metadata?.source_platform
+        ? String(item.metadata.source_platform)
+        : "";
+      const metaBits = [topic, platform].filter(Boolean);
+      if (metaBits.length > 0) {
+        lines.push(`   💻 ${escapeHtml(metaBits.join(" · "))}`);
+      }
+    }
     lines.push("");
   });
 

@@ -52,7 +52,16 @@ export function CommandPalette() {
         const gymText = (e.gym?.exercises || [])
           .map((x) => x.exercise_name)
           .join(" ");
-        const blob = `${e.title} ${e.content_md} ${e.ai_summary || ""} ${cat?.name || ""} ${e.tags.join(" ")} ${e.finance?.merchant || ""} ${gymText} ${mediaText}`.toLowerCase();
+        const metaText = [
+          e.metadata?.organizer,
+          e.metadata?.topic,
+          e.metadata?.prize,
+          e.metadata?.sender,
+          e.metadata?.url,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const blob = `${e.title} ${e.content_md} ${e.ai_summary || ""} ${cat?.name || ""} ${e.tags.join(" ")} ${e.finance?.merchant || ""} ${gymText} ${mediaText} ${metaText}`.toLowerCase();
         return blob.includes(q);
       })
       .slice(0, 10);

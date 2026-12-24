@@ -39,17 +39,26 @@ export async function ensureUserSeededServer(
   let categories = (catsRes.data || []) as Category[];
   let wallets = (walletsRes.data || []) as Wallet[];
 
-  if (categories.length === 0) {
-    const toInsert = CORE_CATEGORIES.map((c) => ({
+  const existingSlugs = new Set(categories.map((c) => c.slug));
+  const missingCore = CORE_CATEGORIES.filter((c) => !existingSlugs.has(c.slug));
+
+  if (missingCore.length > 0) {
+    const toInsert = missingCore.map((c) => ({
       ...c,
       user_id: userId,
     }));
-    const { data: inserted } = await supabase
+    await supabase
       .from("categories")
-      .upsert(toInsert, { onConflict: "user_id,slug" })
+      .upsert(toInsert, { onConflict: "user_id,slug", ignoreDuplicates: true });
+
+    const { data: refreshedCats } = await supabase
+      .from("categories")
       .select("*")
+      .eq("user_id", userId)
       .order("sort_order", { ascending: true });
-    categories = (inserted || []) as Category[];
+    if (refreshedCats) {
+      categories = refreshedCats as Category[];
+    }
   }
 
   if (wallets.length === 0) {

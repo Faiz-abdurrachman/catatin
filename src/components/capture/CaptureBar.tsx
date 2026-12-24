@@ -28,10 +28,14 @@ const QUICK_EXAMPLES = [
 
 export function CaptureBar({
   initialText = "",
+  shareBatchId = "",
+  autoAnalyze = false,
   compact = false,
   onSuccessMessage,
 }: {
   initialText?: string;
+  shareBatchId?: string;
+  autoAnalyze?: boolean;
   compact?: boolean;
   onSuccessMessage?: (msg: string) => void;
 }) {
@@ -40,6 +44,7 @@ export function CaptureBar({
   const [attachments, setAttachments] = useState<RawMediaInput[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [autoStatus, setAutoStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Voice Note Recorder state
@@ -52,10 +57,72 @@ export function CaptureBar({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const autoTriggeredKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialText) setText(initialText);
   }, [initialText]);
+
+  // One-shot auto-analyze flow for Android PWA "Share -> Catatin"
+  useEffect(() => {
+    if (!autoAnalyze) return;
+    const trimmedText = initialText.trim();
+    const cleanBatchId = shareBatchId.trim();
+    if (!trimmedText && !cleanBatchId) return;
+
+    const triggerKey = `${cleanBatchId}|${trimmedText}`;
+    if (autoTriggeredKeyRef.current === triggerKey) return;
+    autoTriggeredKeyRef.current = triggerKey;
+
+    // Clean URL params immediately so reload / back navigation never re-triggers
+    if (typeof window !== "undefined") {
+      window.history.replaceState({}, "", "/");
+    }
+
+    // Never auto-send potential passwords/PINs to server/AI
+    if (trimmedText && detectLocalSecretPatterns(trimmedText).hasSecret) {
+      return;
+    }
+
+    const lower = trimmedText.toLowerCase();
+    const statusLabel =
+      lower.includes("instagram.com") || lower.includes("instagr.am")
+        ? "Membaca link & poster dari Instagram..."
+        : cleanBatchId
+          ? "Menganalisis gambar & link yang dibagikan..."
+          : /https?:\/\//i.test(trimmedText)
+            ? "Membaca link & merangkum dengan AI..."
+            : "Menganalisis catatan dari Share Sheet...";
+
+    void Promise.resolve().then(async () => {
+      if (trimmedText) setText(trimmedText);
+      setErrorMsg(null);
+      setSubmitting(true);
+      setAutoStatus(statusLabel);
+      try {
+        const res = await submitBrainDump({
+          rawText: trimmedText,
+          rawMedia: [],
+          source: "share_sheet",
+          shareBatchId: cleanBatchId || undefined,
+        });
+        setText("");
+        setAttachments([]);
+        if (res.warning && onSuccessMessage) {
+          onSuccessMessage(res.warning);
+        }
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Gagal memproses link yang dibagikan."
+        );
+      } finally {
+        setSubmitting(false);
+        setAutoStatus(null);
+      }
+    });
+  }, [autoAnalyze, initialText, shareBatchId, submitBrainDump, onSuccessMessage]);
 
   // Auto-grow textarea smoothly
   useEffect(() => {
@@ -173,11 +240,18 @@ export function CaptureBar({
     if ((!text.trim() && attachments.length === 0) || submitting || uploadingMedia) {
       return;
     }
+    const trimmed = text.trim();
+    const lower = trimmed.toLowerCase();
     setErrorMsg(null);
     setSubmitting(true);
+    if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
+      setAutoStatus("Membaca link & poster dari Instagram...");
+    } else if (/https?:\/\//i.test(trimmed)) {
+      setAutoStatus("Membaca link & merangkum dengan AI...");
+    }
     try {
       const res = await submitBrainDump({
-        rawText: text.trim(),
+        rawText: trimmed,
         rawMedia: attachments,
         source: "web",
       });
@@ -190,6 +264,7 @@ export function CaptureBar({
       setErrorMsg(err instanceof Error ? err.message : "Gagal memproses catatan.");
     } finally {
       setSubmitting(false);
+      setAutoStatus(null);
     }
   };
 
@@ -209,6 +284,14 @@ export function CaptureBar({
             : "border-[var(--border-subtle)] focus-within:border-[var(--border-strong)]"
         )}
       >
+        {/* Inline Share Sheet / Link Enricher Loading Status */}
+        {autoStatus && (
+          <div className="mx-3 mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span className="truncate">{autoStatus}</span>
+          </div>
+        )}
+
         {/* Local secret warning before hitting AI */}
         {secretAlert.hasSecret && (
           <div className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">

@@ -183,6 +183,49 @@ export function EntryDetailDrawer({
                   {entry.title}
                 </h2>
 
+                {/* Structured Topic / External Links for Skills, Lomba & Collections */}
+                {(entry.metadata?.topic ||
+                  entry.metadata?.organizer ||
+                  entry.metadata?.url ||
+                  entry.metadata?.register_url) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {entry.metadata?.topic && (
+                      <span className="rounded-lg border border-teal-500/25 bg-teal-500/10 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                        {String(entry.metadata.topic)}
+                      </span>
+                    )}
+                    {entry.metadata?.organizer && (
+                      <span className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        {String(entry.metadata.organizer)}
+                      </span>
+                    )}
+                    {typeof entry.metadata?.url === "string" &&
+                      (entry.metadata.url.startsWith("https://") ||
+                        entry.metadata.url.startsWith("http://")) && (
+                        <a
+                          href={entry.metadata.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:bg-[var(--bg-subtle)]"
+                        >
+                          Buka Sumber ↗
+                        </a>
+                      )}
+                    {typeof entry.metadata?.register_url === "string" &&
+                      (entry.metadata.register_url.startsWith("https://") ||
+                        entry.metadata.register_url.startsWith("http://")) && (
+                        <a
+                          href={entry.metadata.register_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-solid-fg)]"
+                        >
+                          Link Daftar ↗
+                        </a>
+                      )}
+                  </div>
+                )}
+
                 {entry.ai_summary && (
                   <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/6 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                     <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
@@ -273,9 +316,34 @@ export function EntryDetailDrawer({
               <div className="font-semibold text-[var(--text-secondary)]">
                 Log Catatan
               </div>
+              {(entry.metadata?.source_platform || entry.metadata?.sender) && (
+                <div>
+                  Sumber:{" "}
+                  <strong className="text-[var(--text-primary)]">
+                    {String(entry.metadata?.source_platform || "web")}
+                  </strong>
+                  {entry.metadata?.sender && (
+                    <>
+                      {" "}
+                      · Akun/Pengirim:{" "}
+                      <strong className="text-[var(--text-primary)]">
+                        {String(entry.metadata.sender)}
+                      </strong>
+                    </>
+                  )}
+                </div>
+              )}
+              {entry.metadata?.shared_at && (
+                <div>
+                  Dibagikan ·{" "}
+                  {formatWIBDate(String(entry.metadata.shared_at), {
+                    withTime: true,
+                  })}
+                </div>
+              )}
               <div>
                 Ditambahkan oleh <strong className="text-[var(--text-primary)]">Faiz</strong>{" "}
-                · {formatWIBDate(entry.created_at || entry.occurred_at, { withTime: true })} WIB
+                · {formatWIBDate(entry.created_at || entry.occurred_at, { withTime: true })}
               </div>
               {entry.updated_at &&
                 entry.created_at &&
@@ -285,7 +353,7 @@ export function EntryDetailDrawer({
                 ) > 5000 && (
                   <div>
                     Terakhir diubah ·{" "}
-                    {formatWIBDate(entry.updated_at, { withTime: true })} WIB
+                    {formatWIBDate(entry.updated_at, { withTime: true })}
                   </div>
                 )}
             </div>

@@ -63,6 +63,7 @@ interface CatatinContextValue {
     rawText: string;
     rawMedia: RawMediaInput[];
     source?: "web" | "share_sheet";
+    shareBatchId?: string;
   }) => Promise<{ batch: CaptureBatch; warning?: string; engine: string }>;
   commitBatch: (
     batch: CaptureBatch,
@@ -233,6 +234,7 @@ export function CatatinProvider({ children }: { children: React.ReactNode }) {
       rawText: string;
       rawMedia: RawMediaInput[];
       source?: "web" | "share_sheet";
+      shareBatchId?: string;
     }) => {
       const res = await fetch("/api/triage", {
         method: "POST",
@@ -241,6 +243,7 @@ export function CatatinProvider({ children }: { children: React.ReactNode }) {
           rawText: params.rawText,
           rawMedia: params.rawMedia,
           source: params.source || "web",
+          shareBatchId: params.shareBatchId,
         }),
       });
 

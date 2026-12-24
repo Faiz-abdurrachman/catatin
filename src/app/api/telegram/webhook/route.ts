@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { runAskCatatin } from "@/lib/ai/ask";
 import { runMultimodalTriage, type TriageMediaBinary } from "@/lib/ai/triage";
+import {
+  enrichLinksFromText,
+  type EnrichedLinkResult,
+} from "@/lib/media/link-enricher";
 import { resolveOwnerUserIdForSystemJob } from "@/lib/supabase/auth";
 import {
   commitPreviewItemsServer,
@@ -275,6 +279,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // Server-side SSRF-safe link enrichment (non-fatal if timeout or blocked)
+    let enriched: EnrichedLinkResult | null = null;
+    if (text && /https?:\/\//i.test(text)) {
+      try {
+        enriched = await enrichLinksFromText(text);
+        if (enriched.images.length > 0) {
+          for (const img of enriched.images) {
+            if (mediaBinaries.length >= 4) break;
+            const rand = Math.random().toString(36).slice(2, 7);
+            const ext = img.mimeType.includes("png")
+              ? "png"
+              : img.mimeType.includes("webp")
+                ? "webp"
+                : "jpg";
+            const storagePath = `${ownerUserId}/images/link-${Date.now()}-${rand}.${ext}`;
+            const { error: uploadErr } = await admin.storage
+              .from("catatin-media")
+              .upload(storagePath, img.buffer, {
+                contentType: img.mimeType,
+              });
+            if (!uploadErr) {
+              rawMedia.push({
+                storage_path: storagePath,
+                media_type: "image",
+                mime_type: img.mimeType,
+                file_name: img.fileName,
+              });
+              mediaBinaries.push({
+                mimeType: img.mimeType,
+                base64: img.buffer.toString("base64"),
+                mediaType: "image",
+                fileName: img.fileName,
+              });
+            }
+          }
+        }
+      } catch (enrichErr) {
+        console.warn("[Telegram Link Enricher Warning]", enrichErr);
+      }
+    }
+
     const { categories, wallets } = await ensureUserSeededServer(admin, ownerUserId);
 
     // Fail-safe capture batch insert
@@ -298,6 +343,7 @@ export async function POST(request: Request) {
     // Run Gemini multimodal triage
     const triage = await runMultimodalTriage({
       rawText: text,
+      enrichedContext: enriched?.contextText || undefined,
       mediaBinaries,
       categories,
       wallets,

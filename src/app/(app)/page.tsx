@@ -37,6 +37,8 @@ import {
 function HomeContent() {
   const searchParams = useSearchParams();
   const sharedText = searchParams.get("sharedText") || "";
+  const shareBatch = searchParams.get("shareBatch") || "";
+  const autoAnalyze = searchParams.get("autoAnalyze") === "1";
   const {
     loading,
     categories,
@@ -121,6 +123,8 @@ function HomeContent() {
       {/* Zero-Friction Brain Dump Capture Bar */}
       <CaptureBar
         initialText={sharedText}
+        shareBatchId={shareBatch}
+        autoAnalyze={autoAnalyze}
         onSuccessMessage={(m) => setNotice(m)}
       />
 
