@@ -54,9 +54,15 @@ function LoginContent() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-canvas)]">
       <div className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-10 w-10 rounded-xl bg-[var(--accent-solid)] text-[var(--accent-solid-fg)] flex items-center justify-center font-bold text-lg tracking-tight">
-            C<span className="text-emerald-400">.</span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/chibi-badge.webp"
+            alt="Catatin"
+            width={44}
+            height={44}
+            decoding="async"
+            className="h-11 w-11 rounded-xl object-cover border border-[var(--border-subtle)] shrink-0"
+          />
           <div>
             <h1 className="text-lg font-semibold tracking-tight">Catatin</h1>
             <p className="text-xs text-[var(--text-secondary)]">

@@ -8,12 +8,39 @@ const geistSans = Geist({
   display: "swap",
 });
 
+const APP_URL = "https://catatin.faizzz.web.id";
+const APP_TITLE = "Catatin — Personal Second Brain";
+const APP_DESC =
+  "Catat apapun tanpa mikir: keseharian, keuangan, gym, jadwal kuliah, lomba, skills, dan brankas password terenkripsi.";
+
 export const metadata: Metadata = {
-  title: "Catatin — Personal Second Brain",
-  description:
-    "Catat apapun tanpa mikir: keseharian, keuangan, gym, jadwal kuliah, materi, kategori custom, dan brankas password terenkripsi.",
+  metadataBase: new URL(APP_URL),
+  title: APP_TITLE,
+  description: APP_DESC,
   applicationName: "Catatin",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: APP_URL,
+    siteName: "Catatin",
+    title: APP_TITLE,
+    description: APP_DESC,
+    images: [
+      {
+        url: "/og-catatin.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Catatin — Personal Second Brain",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_DESC,
+    images: ["/og-catatin.jpg"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -83,9 +83,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={onNavClick}
           className="flex items-center gap-2.5"
         >
-          <div className="h-8 w-8 rounded-lg bg-[var(--accent-solid)] text-[var(--accent-solid-fg)] flex items-center justify-center font-bold text-sm tracking-tight">
-            C<span className="text-emerald-400">.</span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/chibi-badge.webp"
+            alt="Catatin"
+            width={34}
+            height={34}
+            decoding="async"
+            className="h-8.5 w-8.5 rounded-lg object-cover border border-[var(--border-subtle)] shrink-0"
+          />
           <div>
             <div className="text-sm font-semibold tracking-tight leading-none">
               Catatin
@@ -364,8 +370,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <Link href="/" className="text-sm font-semibold tracking-tight">
-              Catatin<span className="text-emerald-500">.</span>
+            <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icons/chibi-badge.webp"
+                alt="Catatin"
+                width={26}
+                height={26}
+                decoding="async"
+                className="h-6.5 w-6.5 rounded-md object-cover border border-[var(--border-subtle)]"
+              />
+              <span>
+                Catatin<span className="text-emerald-500">.</span>
+              </span>
             </Link>
           </div>
           <div className="flex items-center gap-1.5">
