@@ -423,6 +423,7 @@ export function CompetitionView({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [copiedPublic, setCopiedPublic] = useState(false);
   const [analyzingBatchId, setAnalyzingBatchId] = useState<string | null>(null);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
   const publicSubmissions = useMemo(
     () =>
@@ -442,6 +443,7 @@ export function CompetitionView({
       parsed.note ? `Catatan: ${parsed.note}` : "",
     ].filter(Boolean);
 
+    setAnalyzeError(null);
     setAnalyzingBatchId(batch.id);
     try {
       await submitBrainDump({
@@ -450,6 +452,12 @@ export function CompetitionView({
         source: "web",
       });
       await discardBatch(batch.id);
+    } catch (err) {
+      setAnalyzeError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menganalisa usulan dengan AI. Coba lagi atau klik Review."
+      );
     } finally {
       setAnalyzingBatchId(null);
     }
@@ -869,6 +877,12 @@ export function CompetitionView({
               Menunggu ACC
             </span>
           </div>
+
+          {analyzeError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-700 dark:text-rose-300">
+              {analyzeError}
+            </div>
+          )}
 
           <div className="divide-y divide-sky-500/15 rounded-xl border border-sky-500/20 bg-[var(--bg-surface)] overflow-hidden">
             {publicSubmissions.map((batch) => {
