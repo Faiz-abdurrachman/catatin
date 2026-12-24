@@ -5,6 +5,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/auth/callback",
   "/m",
+  "/lomba",
   "/api/meal-prep/portal",
   "/api/meal-prep/parse",
   "/api/telegram/webhook",

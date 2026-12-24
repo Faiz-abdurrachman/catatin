@@ -3,10 +3,12 @@
 import {
   Award,
   Calendar,
+  Check,
   Clock,
   Edit3,
   ExternalLink,
   Globe,
+  Link2,
   Plus,
   Search,
   Sparkles,
@@ -217,6 +219,19 @@ export function CompetitionView({
   const [saving, setSaving] = useState(false);
   const [signedMap, setSignedMap] = useState<Record<string, string>>({});
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [copiedPublic, setCopiedPublic] = useState(false);
+
+  const handleCopyPublicLink = async () => {
+    try {
+      const publicUrl = `${window.location.origin}/lomba`;
+      await navigator.clipboard.writeText(publicUrl);
+      setCopiedPublic(true);
+      setTimeout(() => setCopiedPublic(false), 2200);
+    } catch {
+      // Fallback: open public page directly
+      window.open("/lomba", "_blank", "noopener,noreferrer");
+    }
+  };
 
   const colorStyle = COLOR_STYLES[category.color] || COLOR_STYLES.amber;
 
@@ -435,15 +450,38 @@ export function CompetitionView({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] shrink-0 cursor-pointer whitespace-nowrap"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span className="sm:hidden">Lomba</span>
-          <span className="hidden sm:inline">Tambah Lomba</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopyPublicLink}
+            title="Salin link publik /lomba untuk dibagikan ke teman"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer whitespace-nowrap"
+          >
+            {copiedPublic ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  Tersalin
+                </span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5 text-sky-500" />
+                <span className="sm:hidden">Share</span>
+                <span className="hidden sm:inline">Link Publik</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-[var(--accent-solid-fg)] shrink-0 cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Lomba</span>
+            <span className="hidden sm:inline">Tambah Lomba</span>
+          </button>
+        </div>
       </div>
 
       {/* Compact 4-Stat Strip */}
@@ -541,6 +579,18 @@ export function CompetitionView({
               entry.metadata?.format as string | undefined
             );
             const prize = String(entry.metadata?.prize || "").trim();
+            const rawUrl = String(entry.metadata?.url || "").trim();
+            const rawReg = String(entry.metadata?.register_url || "").trim();
+            const primaryLink =
+              rawReg.startsWith("http://") || rawReg.startsWith("https://")
+                ? rawReg
+                : rawUrl.startsWith("http://") || rawUrl.startsWith("https://")
+                  ? rawUrl
+                  : "";
+            const sourceLink =
+              rawUrl.startsWith("http://") || rawUrl.startsWith("https://")
+                ? rawUrl
+                : "";
 
             return (
               <div
@@ -570,6 +620,38 @@ export function CompetitionView({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {primaryLink && (
+                    <a
+                      href={primaryLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(ev) => ev.stopPropagation()}
+                      title={
+                        primaryLink === rawReg
+                          ? "Buka link pendaftaran"
+                          : "Buka postingan asli"
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] min-h-[28px] whitespace-nowrap"
+                    >
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                      <span className="hidden sm:inline">
+                        {primaryLink === rawReg ? "Daftar" : "Link"}
+                      </span>
+                    </a>
+                  )}
+                  {sourceLink && sourceLink !== primaryLink && (
+                    <a
+                      href={sourceLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(ev) => ev.stopPropagation()}
+                      title="Buka postingan asli"
+                      className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] min-h-[28px] whitespace-nowrap"
+                    >
+                      <span>IG</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  )}
                   <span
                     className={cn(
                       "rounded-lg border px-1.5 sm:px-2 py-1 text-[10px] font-mono tabular-nums whitespace-nowrap",
