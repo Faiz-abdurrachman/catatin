@@ -979,15 +979,15 @@ export function CompetitionView({
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-1 md:justify-end min-w-0">
-            <div className="relative flex-1 md:max-w-[230px] min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 flex-1 md:justify-end min-w-0">
+            <div className="relative flex-1 min-w-[180px] md:max-w-[230px]">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari lomba, web3..."
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-7 py-1.5 text-xs focus:border-[var(--border-strong)] focus:outline-none"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-7 py-2 sm:py-1.5 text-xs focus:border-[var(--border-strong)] focus:outline-none"
               />
               {query && (
                 <button
@@ -1005,7 +1005,7 @@ export function CompetitionView({
               type="button"
               onClick={() => setFilterOpen((v) => !v)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap shrink-0",
+                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 sm:py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap shrink-0",
                 filterOpen || activeAdvancedCount > 0
                   ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -1026,7 +1026,7 @@ export function CompetitionView({
                 aria-label="Urutkan lomba"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-7 pr-6 py-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer focus:border-[var(--border-strong)] focus:outline-none"
+                className="appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-7 pr-6 py-2 sm:py-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer focus:border-[var(--border-strong)] focus:outline-none"
               >
                 <option value="deadline">Terdekat</option>
                 <option value="newest">Terbaru</option>
