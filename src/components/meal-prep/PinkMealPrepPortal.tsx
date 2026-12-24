@@ -214,16 +214,26 @@ export function PinkMealPrepPortal({
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const serverActiveBatchIdRef = useRef<string>(initialActiveBatchId);
+
   const applyPayload = useCallback((data: Partial<PortalPayload>) => {
     if (data.caterer_name) setCatererName(data.caterer_name);
     const nextBatches = data.batches || [];
+    const nextActive = nextBatches.find((b) => b.is_active) || nextBatches[0];
+    const nextActiveId = nextActive?.id || "";
+    const activeBatchChanged =
+      Boolean(nextActiveId) && nextActiveId !== serverActiveBatchIdRef.current;
+    if (nextActiveId) {
+      serverActiveBatchIdRef.current = nextActiveId;
+    }
+
     setBatches(nextBatches);
     setSlots(data.slots || []);
     setHolidays(data.holidays || []);
     setSelectedBatchId((prev) => {
+      if (activeBatchChanged) return nextActiveId;
       if (prev && nextBatches.some((b) => b.id === prev)) return prev;
-      const act = nextBatches.find((b) => b.is_active) || nextBatches[0];
-      return act?.id || "";
+      return nextActiveId;
     });
   }, []);
 
@@ -243,15 +253,23 @@ export function PinkMealPrepPortal({
     }
   }, [apiUrl, applyPayload]);
 
+  // Auto-sync when Cece returns to a previously open mobile browser tab (jumps to new active batch automatically)
   useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchData();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (mediaRecorderRef.current?.state === "recording") {
         mediaRecorderRef.current.stop();
       }
     };
-  }, []);
+  }, [fetchData]);
 
   const runAction = useCallback(
     async (payload: Record<string, unknown>, successMsg?: string) => {
@@ -658,11 +676,12 @@ export function PinkMealPrepPortal({
               value={activeBatch?.id || ""}
               onChange={(e) => setSelectedBatchId(e.target.value)}
               aria-label="Pilih Batch"
-              className="pink-jelly-btn-glass rounded-full px-3 py-1.5 text-xs font-semibold text-[#2b1120] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none max-w-[120px] sm:max-w-none"
+              className="pink-jelly-btn-glass rounded-full px-3 py-1.5 text-xs font-semibold text-[#2b1120] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none max-w-[148px] sm:max-w-none"
             >
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
+                  {b.is_active ? " · Aktif" : " · Selesai"}
                 </option>
               ))}
             </select>

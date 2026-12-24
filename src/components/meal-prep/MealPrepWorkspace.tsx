@@ -191,13 +191,16 @@ export function MealPrepWorkspace({
   }, []);
 
   const applyServerPayload = useCallback(
-    (data: {
-      settings?: MealPrepSettings;
-      caterer_name?: string;
-      batches?: MealPrepBatch[];
-      slots?: MealPrepSlot[];
-      holidays?: MealPrepHoliday[];
-    }) => {
+    (
+      data: {
+        settings?: MealPrepSettings;
+        caterer_name?: string;
+        batches?: MealPrepBatch[];
+        slots?: MealPrepSlot[];
+        holidays?: MealPrepHoliday[];
+      },
+      options?: { forceSelectActive?: boolean }
+    ) => {
       if (data.settings) {
         setSettings(data.settings);
         setCatererName(data.settings.caterer_name);
@@ -210,8 +213,9 @@ export function MealPrepWorkspace({
       setHolidays(data.holidays || []);
 
       setSelectedBatchId((prev) => {
-        if (prev && nextBatches.some((b) => b.id === prev)) return prev;
         const active = nextBatches.find((b) => b.is_active) || nextBatches[0];
+        if (options?.forceSelectActive) return active?.id || "";
+        if (prev && nextBatches.some((b) => b.id === prev)) return prev;
         return active?.id || "";
       });
     },
@@ -314,7 +318,10 @@ export function MealPrepWorkspace({
         throw new Error(data.error || "Gagal menyimpan perubahan.");
       }
       if (data.mode !== "local-preview") {
-        applyServerPayload(data);
+        const shouldSwitchToActive =
+          payload.action === "create_batch" ||
+          payload.action === "set_active_batch";
+        applyServerPayload(data, { forceSelectActive: shouldSwitchToActive });
       }
       if (successMsg) showToast(successMsg);
     },
@@ -860,10 +867,25 @@ export function MealPrepWorkspace({
             >
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} {b.is_active ? "(Aktif)" : ""}
+                  {b.name} {b.is_active ? "(Aktif)" : "(Selesai)"}
                 </option>
               ))}
             </select>
+            {activeBatch && !activeBatch.is_active && (
+              <button
+                type="button"
+                onClick={() =>
+                  runAction(
+                    { action: "set_active_batch", batch_id: activeBatch.id },
+                    `${activeBatch.name} diaktifkan jadi default portal ${catererName}!`
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+              >
+                <Check className="h-3 w-3" />
+                <span>Aktifkan untuk {shortCatererName}</span>
+              </button>
+            )}
             {activeBatch?.period_label && (
               <span className="text-xs text-[var(--text-muted)]">
                 {activeBatch.period_label}
