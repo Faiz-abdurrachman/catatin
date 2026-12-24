@@ -26,7 +26,12 @@ import { useEffect, useMemo, useState } from "react";
 import { LiteMarkdown } from "@/components/ui/LiteMarkdown";
 import { COLOR_STYLES } from "@/lib/constants";
 import { useCatatin } from "@/lib/store/CatatinContext";
-import type { CatatinEntry, Category, EntryMetadata } from "@/lib/types";
+import type {
+  CaptureBatch,
+  CatatinEntry,
+  Category,
+  EntryMetadata,
+} from "@/lib/types";
 import { cn, formatWIBDate, getWIBParts } from "@/lib/utils";
 import { CategoryIcon } from "../ui/CategoryIcon";
 
@@ -118,6 +123,7 @@ type CategoryFilter =
   | "KTI & Essay";
 type DeadlineFilter = "all" | "7d" | "30d" | "tba";
 type FormatFilter = "all" | "Online" | "Hybrid" | "Offline";
+type CostFilter = "all" | "free" | "paid";
 type EligibilityFilter = "all" | "open_only";
 type SortOption = "deadline" | "newest" | "title";
 
@@ -284,6 +290,66 @@ function getCompetitionCategories(
   return out;
 }
 
+function getCostTag(entry: CatatinEntry): "free" | "paid" | null {
+  const meta = entry.metadata || {};
+  const hay = [
+    entry.title,
+    entry.content_md || "",
+    String(meta.prize || ""),
+    String(meta.eligibility || ""),
+    String(meta.format || ""),
+    String(meta.url || ""),
+    ...(entry.tags || []),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const explicitlyFree =
+    /biaya:\s*gratis|gratis\s*\(free|free to enter|free registration|tanpa biaya|tidak dipungut biaya|biaya pendaftaran gratis/i.test(
+      hay
+    );
+  const isPaid =
+    /\bhtm\b|biaya pendaftaran.*rp\s*[1-9]|biaya registrasi.*rp\s*[1-9]|berbayar|rp\.?\s*\d{2,3}\.?\d{3}\s*\/?\s*(tim|orang|peserta|karya)|gelombang.*\brp\s*[1-9]|reguler.*\brp\s*[1-9]|registration fee.*\$\s*[1-9]/i.test(
+      hay
+    );
+
+  if (isPaid && !explicitlyFree) return "paid";
+
+  const isFree =
+    explicitlyFree ||
+    /\bgratis\b|\bno fee\b|hackquest\.io|ethglobal|kaggle|imagine cup|hackillinois|hacktech|treehacks|bittensor|arbitrum|bnb privacy/i.test(
+      hay
+    );
+  if (isFree) return "free";
+
+  return null;
+}
+
+function parsePublicSubmission(batch: CaptureBatch): {
+  url: string;
+  title: string;
+  submitter: string;
+  note: string;
+} {
+  const lines = String(batch.raw_text || "").split("\n");
+  let url = "";
+  let title = "";
+  let submitter = "";
+  let note = "";
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.startsWith("Link:")) url = t.slice(5).trim();
+    else if (t.startsWith("Nama:")) title = t.slice(5).trim();
+    else if (t.startsWith("Pengirim:")) submitter = t.slice(9).trim();
+    else if (t.startsWith("Catatan:")) note = t.slice(8).trim();
+  }
+  if (!url) {
+    const m = String(batch.raw_text || "").match(/https?:\/\/\S+/i);
+    if (m?.[0]) url = m[0];
+  }
+  return { url, title, submitter, note };
+}
+
 function isSafeExternalUrl(url?: string): url is string {
   if (!url) return false;
   return url.startsWith("https://") || url.startsWith("http://");
@@ -324,13 +390,22 @@ export function CompetitionView({
   category: Category;
   entries: CatatinEntry[];
 }) {
-  const { createQuickEntry, updateEntry, deleteEntry } = useCatatin();
+  const {
+    pendingBatches,
+    submitBrainDump,
+    setActivePreviewBatch,
+    discardBatch,
+    createQuickEntry,
+    updateEntry,
+    deleteEntry,
+  } = useCatatin();
   const todayKey = getWIBParts(new Date()).dateKey;
 
   const [tab, setTab] = useState<FilterTab>("open");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>("all");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
+  const [costFilter, setCostFilter] = useState<CostFilter>("all");
   const [eligibilityFilter, setEligibilityFilter] =
     useState<EligibilityFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("deadline");
@@ -347,6 +422,38 @@ export function CompetitionView({
   const [signedMap, setSignedMap] = useState<Record<string, string>>({});
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [copiedPublic, setCopiedPublic] = useState(false);
+  const [analyzingBatchId, setAnalyzingBatchId] = useState<string | null>(null);
+
+  const publicSubmissions = useMemo(
+    () =>
+      pendingBatches.filter((b) =>
+        String(b.raw_text || "").startsWith("[USULAN PUBLIK]")
+      ),
+    [pendingBatches]
+  );
+
+  const handleAnalyzePublicSubmission = async (batch: CaptureBatch) => {
+    const parsed = parsePublicSubmission(batch);
+    const promptParts = [
+      "Ini adalah usulan lomba / hackathon untuk kategori lomba.",
+      parsed.url ? `Link: ${parsed.url}` : "",
+      parsed.title ? `Nama: ${parsed.title}` : "",
+      parsed.submitter ? `Pengirim: Usulan Publik (${parsed.submitter})` : "",
+      parsed.note ? `Catatan: ${parsed.note}` : "",
+    ].filter(Boolean);
+
+    setAnalyzingBatchId(batch.id);
+    try {
+      await submitBrainDump({
+        rawText: promptParts.join("\n"),
+        rawMedia: [],
+        source: "web",
+      });
+      await discardBatch(batch.id);
+    } finally {
+      setAnalyzingBatchId(null);
+    }
+  };
 
   const handleCopyPublicLink = async () => {
     const publicUrl = "https://lomba.faizzz.web.id";
@@ -448,6 +555,7 @@ export function CompetitionView({
   const activeAdvancedCount =
     (deadlineFilter !== "all" ? 1 : 0) +
     (formatFilter !== "all" ? 1 : 0) +
+    (costFilter !== "all" ? 1 : 0) +
     (eligibilityFilter !== "all" ? 1 : 0);
 
   const hasAnyFilter =
@@ -460,6 +568,7 @@ export function CompetitionView({
     setCategoryFilter("all");
     setDeadlineFilter("all");
     setFormatFilter("all");
+    setCostFilter("all");
     setEligibilityFilter("all");
     setSortBy("deadline");
     setQuery("");
@@ -490,6 +599,10 @@ export function CompetitionView({
           getShortFormatBadge(entry.metadata?.format as string | undefined) !==
             formatFilter
         ) {
+          return false;
+        }
+
+        if (costFilter !== "all" && getCostTag(entry) !== costFilter) {
           return false;
         }
 
@@ -532,6 +645,7 @@ export function CompetitionView({
     categoryFilter,
     deadlineFilter,
     formatFilter,
+    costFilter,
     eligibilityFilter,
     query,
     sortBy,
@@ -741,6 +855,88 @@ export function CompetitionView({
         </div>
       </div>
 
+      {/* Pending Public Submissions Approval Queue (from lomba.faizzz.web.id) */}
+      {publicSubmissions.length > 0 && (
+        <div className="rounded-2xl border border-sky-500/30 bg-sky-500/8 p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+              <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
+                Usulan Lomba Masuk dari Publik ({publicSubmissions.length})
+              </div>
+            </div>
+            <span className="text-[10px] font-medium text-sky-700 dark:text-sky-300 whitespace-nowrap">
+              Menunggu ACC
+            </span>
+          </div>
+
+          <div className="divide-y divide-sky-500/15 rounded-xl border border-sky-500/20 bg-[var(--bg-surface)] overflow-hidden">
+            {publicSubmissions.map((batch) => {
+              const info = parsePublicSubmission(batch);
+              const busy = analyzingBatchId === batch.id;
+              return (
+                <div
+                  key={batch.id}
+                  className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                      {info.title || info.url || "Usulan Lomba"}
+                    </div>
+                    {info.url && (
+                      <a
+                        href={info.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400 hover:underline max-w-full truncate"
+                      >
+                        <span className="truncate">{info.url}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    )}
+                    <div className="text-[10px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2">
+                      {info.submitter && <span>Dari: {info.submitter}</span>}
+                      {info.note && <span className="truncate max-w-md">{info.note}</span>}
+                      <span>
+                        {formatWIBDate(batch.created_at, { withTime: true })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAnalyzePublicSubmission(batch)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-solid-fg)] cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>{busy ? "Membaca..." : "Analisa AI + ACC"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setActivePreviewBatch(batch)}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer whitespace-nowrap"
+                    >
+                      Review
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => discardBatch(batch.id)}
+                      className="rounded-lg border border-rose-500/25 bg-rose-500/8 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer whitespace-nowrap"
+                    >
+                      Tolak
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Filter Tabs + Search + Filter Toggle + Sort */}
       <div className="space-y-2">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
@@ -854,7 +1050,7 @@ export function CompetitionView({
 
         {/* Expandable Advanced Filter Panel */}
         {filterOpen && (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1.5">
               <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                 Waktu Deadline
@@ -917,6 +1113,35 @@ export function CompetitionView({
 
             <div className="space-y-1.5">
               <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                Biaya Pendaftaran
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "Semua" },
+                    { id: "free", label: "Gratis" },
+                    { id: "paid", label: "Berbayar" },
+                  ] as { id: CostFilter; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCostFilter(opt.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                      costFilter === opt.id
+                        ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                 Akses Peserta
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -942,7 +1167,7 @@ export function CompetitionView({
                       : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                   )}
                 >
-                  Terbuka (Bisa Ikut)
+                  Terbuka
                 </button>
               </div>
             </div>
@@ -1009,6 +1234,7 @@ export function CompetitionView({
             const fmtBadge = getShortFormatBadge(
               entry.metadata?.format as string | undefined
             );
+            const costTag = getCostTag(entry);
             const prize = String(entry.metadata?.prize || "").trim();
             const rawUrl = String(entry.metadata?.url || "").trim();
             const rawReg = String(entry.metadata?.register_url || "").trim();
@@ -1040,6 +1266,16 @@ export function CompetitionView({
                     {fmtBadge && (
                       <span className="shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                         {fmtBadge}
+                      </span>
+                    )}
+                    {costTag === "free" && (
+                      <span className="shrink-0 rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                        Gratis
+                      </span>
+                    )}
+                    {costTag === "paid" && (
+                      <span className="shrink-0 rounded bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        Berbayar
                       </span>
                     )}
                     {prize && (
