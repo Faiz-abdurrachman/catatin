@@ -1,16 +1,20 @@
 "use client";
 
 import {
+  ArrowUpDown,
   Award,
   Calendar,
   Check,
+  ChevronDown,
   Clock,
   Edit3,
   ExternalLink,
   Globe,
   Link2,
   Plus,
+  RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Trophy,
@@ -104,10 +108,33 @@ function getEffectiveStatus(entry: CatatinEntry, todayKey: string): CompStatus {
   return raw in STATUS_META ? raw : "wishlist";
 }
 
+type CategoryFilter =
+  | "all"
+  | "Hackathon"
+  | "Web3"
+  | "AI & Data"
+  | "Tech & Desain"
+  | "Bisnis & Case"
+  | "KTI & Essay";
+type DeadlineFilter = "all" | "7d" | "30d" | "tba";
+type FormatFilter = "all" | "Online" | "Hybrid" | "Offline";
+type EligibilityFilter = "all" | "open_only";
+type SortOption = "deadline" | "newest" | "title";
+
+const CATEGORY_FILTER_OPTIONS: CategoryFilter[] = [
+  "all",
+  "Hackathon",
+  "Web3",
+  "AI & Data",
+  "Tech & Desain",
+  "Bisnis & Case",
+  "KTI & Essay",
+];
+
 function getCountdownBadge(
   entry: CatatinEntry,
   todayKey: string
-): { label: string; className: string; sortDays: number } {
+): { label: string; className: string; sortDays: number; diff: number | null } {
   const target =
     (entry.metadata?.deadline as string | undefined) ||
     (entry.metadata?.event_date as string | undefined);
@@ -118,6 +145,7 @@ function getCountdownBadge(
       label: "TBD",
       className: "bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-subtle)]",
       sortDays: 9999,
+      diff: null,
     };
   }
   if (diff < 0) {
@@ -125,6 +153,7 @@ function getCountdownBadge(
       label: "Lewat",
       className: "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border-zinc-500/20",
       sortDays: 10000 - diff,
+      diff,
     };
   }
   if (diff === 0) {
@@ -132,6 +161,7 @@ function getCountdownBadge(
       label: "Hari ini!",
       className: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 font-semibold",
       sortDays: 0,
+      diff,
     };
   }
   if (diff === 1) {
@@ -139,6 +169,7 @@ function getCountdownBadge(
       label: "Besok!",
       className: "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25 font-semibold",
       sortDays: 1,
+      diff,
     };
   }
   if (diff <= 7) {
@@ -146,12 +177,14 @@ function getCountdownBadge(
       label: `H-${diff}`,
       className: "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25 font-semibold",
       sortDays: diff,
+      diff,
     };
   }
   return {
     label: `H-${diff}`,
     className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
     sortDays: diff,
+    diff,
   };
 }
 
@@ -159,9 +192,96 @@ function getShortFormatBadge(format?: string): string | null {
   if (!format) return null;
   const lower = format.toLowerCase();
   if (lower.includes("hybrid")) return "Hybrid";
-  if (lower.includes("offline") || lower.includes("onsite")) return "Offline";
-  if (lower.includes("online") || lower.includes("virtual")) return "Online";
+  if (lower.includes("online") || lower.includes("virtual") || lower.includes("remote")) {
+    return "Online";
+  }
+  if (lower.includes("offline") || lower.includes("on-site") || lower.includes("onsite")) {
+    return "Offline";
+  }
   return format.slice(0, 12);
+}
+
+function getRestrictionTag(eligibility?: string): string | null {
+  if (!eligibility) return null;
+  const low = eligibility.toLowerCase();
+  if (
+    low.includes("intra-college") ||
+    low.includes("intra-school") ||
+    low.includes("khusus mahasiswa prodi") ||
+    low.includes("khusus mahasiswa jurusan")
+  ) {
+    return "Khusus Internal";
+  }
+  if (
+    (low.includes("siswa sma") || low.includes("secondary school")) &&
+    !low.includes("mahasiswa") &&
+    !low.includes("university")
+  ) {
+    return "Khusus SMA";
+  }
+  if (low.includes("in india") || low.includes("west bank")) {
+    return "Terbatas Negara";
+  }
+  return null;
+}
+
+function getCompetitionCategories(
+  entry: CatatinEntry
+): Exclude<CategoryFilter, "all">[] {
+  const meta = entry.metadata || {};
+  const hay = [
+    entry.title,
+    ...(entry.tags || []),
+    String(meta.organizer || ""),
+    String(meta.eligibility || ""),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const out: Exclude<CategoryFilter, "all">[] = [];
+  if (
+    /hackathon|buildathon|hacktech|hackillinois|treehacks|scetathon|lunathon|dinacom|hack-to-win|\bhack\b/.test(
+      hay
+    )
+  ) {
+    out.push("Hackathon");
+  }
+  if (
+    /web3|blockchain|crypto|ethglobal|arbitrum|bittensor|bnb|solidity|onchain|defi|stellar|hackquest/.test(
+      hay
+    )
+  ) {
+    out.push("Web3");
+  }
+  if (
+    /\bai\b|agent|agentic|llm|machine learning|data science|kaggle|statistika|vibecoding|vibe coding|deeptech/.test(
+      hay
+    )
+  ) {
+    out.push("AI & Data");
+  }
+  if (
+    /ui\/ux|uiux|design|desain|pixel|frontend|software|iot|internet of things|developer|coding|tech/.test(
+      hay
+    )
+  ) {
+    out.push("Tech & Desain");
+  }
+  if (
+    /business|bmc|bcc|marketing|entrepreneur|case competition|startup|imagine cup|brandstorm|fintech|innobiz/.test(
+      hay
+    )
+  ) {
+    out.push("Bisnis & Case");
+  }
+  if (
+    /essay|esai|kti|paper|poster|debat|olimpiade|lcc|smart competition/.test(
+      hay
+    )
+  ) {
+    out.push("KTI & Essay");
+  }
+  return out;
 }
 
 function isSafeExternalUrl(url?: string): url is string {
@@ -208,6 +328,13 @@ export function CompetitionView({
   const todayKey = getWIBParts(new Date()).dateKey;
 
   const [tab, setTab] = useState<FilterTab>("open");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>("all");
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
+  const [eligibilityFilter, setEligibilityFilter] =
+    useState<EligibilityFilter>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("deadline");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -281,10 +408,9 @@ export function CompetitionView({
     return { open, registered, won, expired };
   }, [entries, todayKey]);
 
-  const filteredEntries = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return entries
-      .filter((entry) => {
+  const tabScopedEntries = useMemo(
+    () =>
+      entries.filter((entry) => {
         const st = getEffectiveStatus(entry, todayKey);
         if (tab === "open" && st === "expired") return false;
         if (
@@ -296,6 +422,84 @@ export function CompetitionView({
           return false;
         }
         if (tab === "expired" && st !== "expired") return false;
+        return true;
+      }),
+    [entries, tab, todayKey]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const map: Record<CategoryFilter, number> = {
+      all: tabScopedEntries.length,
+      Hackathon: 0,
+      Web3: 0,
+      "AI & Data": 0,
+      "Tech & Desain": 0,
+      "Bisnis & Case": 0,
+      "KTI & Essay": 0,
+    };
+    for (const entry of tabScopedEntries) {
+      for (const c of getCompetitionCategories(entry)) {
+        map[c] = (map[c] || 0) + 1;
+      }
+    }
+    return map;
+  }, [tabScopedEntries]);
+
+  const activeAdvancedCount =
+    (deadlineFilter !== "all" ? 1 : 0) +
+    (formatFilter !== "all" ? 1 : 0) +
+    (eligibilityFilter !== "all" ? 1 : 0);
+
+  const hasAnyFilter =
+    categoryFilter !== "all" ||
+    activeAdvancedCount > 0 ||
+    query.trim().length > 0 ||
+    sortBy !== "deadline";
+
+  const resetFilters = () => {
+    setCategoryFilter("all");
+    setDeadlineFilter("all");
+    setFormatFilter("all");
+    setEligibilityFilter("all");
+    setSortBy("deadline");
+    setQuery("");
+  };
+
+  const filteredEntries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tabScopedEntries
+      .filter((entry) => {
+        if (
+          categoryFilter !== "all" &&
+          !getCompetitionCategories(entry).includes(categoryFilter)
+        ) {
+          return false;
+        }
+
+        const cd = getCountdownBadge(entry, todayKey);
+        if (deadlineFilter === "7d") {
+          if (cd.diff === null || cd.diff < 0 || cd.diff > 7) return false;
+        } else if (deadlineFilter === "30d") {
+          if (cd.diff === null || cd.diff < 0 || cd.diff > 30) return false;
+        } else if (deadlineFilter === "tba") {
+          if (cd.diff !== null) return false;
+        }
+
+        if (
+          formatFilter !== "all" &&
+          getShortFormatBadge(entry.metadata?.format as string | undefined) !==
+            formatFilter
+        ) {
+          return false;
+        }
+
+        if (
+          eligibilityFilter === "open_only" &&
+          getRestrictionTag(entry.metadata?.eligibility as string | undefined) !==
+            null
+        ) {
+          return false;
+        }
 
         if (!q) return true;
         const meta = entry.metadata || {};
@@ -303,6 +507,14 @@ export function CompetitionView({
         return blob.includes(q);
       })
       .sort((a, b) => {
+        if (sortBy === "newest") {
+          return (
+            new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
+          );
+        }
+        if (sortBy === "title") {
+          return a.title.localeCompare(b.title);
+        }
         if (tab === "expired") {
           return (
             new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
@@ -315,7 +527,17 @@ export function CompetitionView({
           new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
         );
       });
-  }, [entries, query, tab, todayKey]);
+  }, [
+    tabScopedEntries,
+    categoryFilter,
+    deadlineFilter,
+    formatFilter,
+    eligibilityFilter,
+    query,
+    sortBy,
+    tab,
+    todayKey,
+  ]);
 
   const cycleStatus = async (entry: CatatinEntry) => {
     const current = getEffectiveStatus(entry, todayKey);
@@ -519,53 +741,263 @@ export function CompetitionView({
         </div>
       </div>
 
-      {/* Filter Tabs + Inline Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="grid grid-cols-4 sm:inline-flex gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
-          {(
-            [
-              { id: "open", label: "Buka" },
-              { id: "registered", label: "Daftar" },
-              { id: "all", label: "Semua" },
-              { id: "expired", label: "Lewat" },
-            ] as { id: FilterTab; label: string }[]
-          ).map((t) => (
+      {/* Filter Tabs + Search + Filter Toggle + Sort */}
+      <div className="space-y-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div className="grid grid-cols-4 sm:inline-flex gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shrink-0">
+            {(
+              [
+                { id: "open", label: "Buka" },
+                { id: "registered", label: "Daftar" },
+                { id: "all", label: "Semua" },
+                { id: "expired", label: "Lewat" },
+              ] as { id: FilterTab; label: string }[]
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer text-center whitespace-nowrap",
+                  tab === t.id
+                    ? "bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-1 md:justify-end min-w-0">
+            <div className="relative flex-1 md:max-w-[230px] min-w-0">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari lomba, web3..."
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-7 py-1.5 text-xs focus:border-[var(--border-strong)] focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
             <button
-              key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setFilterOpen((v) => !v)}
               className={cn(
-                "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer text-center whitespace-nowrap",
-                tab === t.id
-                  ? "bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap shrink-0",
+                filterOpen || activeAdvancedCount > 0
+                  ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               )}
             >
-              {t.label}
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filter</span>
+              {activeAdvancedCount > 0 && (
+                <span className="font-mono text-[10px] rounded-full bg-white/20 px-1.5">
+                  {activeAdvancedCount}
+                </span>
+              )}
             </button>
-          ))}
+
+            <div className="relative shrink-0">
+              <ArrowUpDown className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <select
+                aria-label="Urutkan lomba"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-7 pr-6 py-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer focus:border-[var(--border-strong)] focus:outline-none"
+              >
+                <option value="deadline">Terdekat</option>
+                <option value="newest">Terbaru</option>
+                <option value="title">A-Z</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-[var(--text-muted)]" />
+            </div>
+          </div>
         </div>
 
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari lomba, penyelenggara..."
-            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-3 py-1.5 text-xs focus:border-[var(--border-strong)] focus:outline-none"
-          />
+        {/* Horizontal Category Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {CATEGORY_FILTER_OPTIONS.map((cat) => {
+            const active = categoryFilter === cat;
+            const count = categoryCounts[cat];
+            if (cat !== "all" && count === 0) return null;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors",
+                  active
+                    ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <span>{cat === "all" ? "Semua Bidang" : cat}</span>
+                <span className="font-mono text-[10px] opacity-75">{count}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Expandable Advanced Filter Panel */}
+        {filterOpen && (
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                Waktu Deadline
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "Semua" },
+                    { id: "7d", label: "7 Hari" },
+                    { id: "30d", label: "30 Hari" },
+                    { id: "tba", label: "TBA" },
+                  ] as { id: DeadlineFilter; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDeadlineFilter(opt.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                      deadlineFilter === opt.id
+                        ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                Format Acara
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "Semua" },
+                    { id: "Online", label: "Online" },
+                    { id: "Hybrid", label: "Hybrid" },
+                    { id: "Offline", label: "Offline" },
+                  ] as { id: FormatFilter; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFormatFilter(opt.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                      formatFilter === opt.id
+                        ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                Akses Peserta
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEligibilityFilter("all")}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                    eligibilityFilter === "all"
+                      ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                  )}
+                >
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEligibilityFilter("open_only")}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                    eligibilityFilter === "open_only"
+                      ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-solid-fg)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                  )}
+                >
+                  Terbuka (Bisa Ikut)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Active Filter Result Count & Reset */}
+        {hasAnyFilter && (
+          <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-muted)]">
+            <span>
+              Menampilkan{" "}
+              <strong className="font-mono text-[var(--text-primary)]">
+                {filteredEntries.length}
+              </strong>{" "}
+              dari{" "}
+              <strong className="font-mono text-[var(--text-primary)]">
+                {tabScopedEntries.length}
+              </strong>{" "}
+              lomba
+            </span>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset Filter</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Compact 1-Table / Clean List */}
       {filteredEntries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] py-12 px-4 text-center space-y-2">
+        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] py-12 px-4 text-center space-y-2.5">
           <Trophy className="h-7 w-7 mx-auto text-[var(--text-muted)]" />
-          <div className="text-sm font-medium">Belum ada lomba di tab ini</div>
-          <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
-            Share link poster IG / Devpost / DoraHacks ke Catatin atau klik Tambah Lomba.
-          </p>
+          <div className="text-sm font-medium">
+            {hasAnyFilter
+              ? "Tidak ada lomba yang cocok dengan filter ini"
+              : "Belum ada lomba di tab ini"}
+          </div>
+          {hasAnyFilter ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset Semua Filter</span>
+            </button>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
+              Share link poster IG / HackQuest / Devpost ke Catatin atau klik Tambah Lomba.
+            </p>
+          )}
         </div>
       ) : (
         <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
