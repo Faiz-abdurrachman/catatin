@@ -22,8 +22,8 @@ export async function generateContentResilient(
 ) {
   const candidates = [
     primaryModel?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
   ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
 
   let lastErr: unknown = null;
@@ -36,13 +36,15 @@ export async function generateContentResilient(
     } catch (err) {
       lastErr = err;
       const msg = err instanceof Error ? err.message : String(err);
-      const isTransient =
+      const isFallbackable =
         msg.includes("503") ||
         msg.includes("UNAVAILABLE") ||
         msg.includes("429") ||
+        msg.includes("404") ||
+        msg.includes("NOT_FOUND") ||
         msg.includes("overloaded") ||
         msg.includes("high demand");
-      if (!isTransient) throw err;
+      if (!isFallbackable) throw err;
     }
   }
   throw lastErr;
