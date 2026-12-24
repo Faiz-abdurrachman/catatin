@@ -222,14 +222,13 @@ export function CompetitionView({
   const [copiedPublic, setCopiedPublic] = useState(false);
 
   const handleCopyPublicLink = async () => {
+    const publicUrl = "https://hackathon.faizzz.web.id";
     try {
-      const publicUrl = `${window.location.origin}/lomba`;
       await navigator.clipboard.writeText(publicUrl);
       setCopiedPublic(true);
       setTimeout(() => setCopiedPublic(false), 2200);
     } catch {
-      // Fallback: open public page directly
-      window.open("/lomba", "_blank", "noopener,noreferrer");
+      window.open(publicUrl, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -454,7 +453,7 @@ export function CompetitionView({
           <button
             type="button"
             onClick={handleCopyPublicLink}
-            title="Salin link publik /lomba untuk dibagikan ke teman"
+            title="Salin link publik https://hackathon.faizzz.web.id untuk dibagikan ke teman"
             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer whitespace-nowrap"
           >
             {copiedPublic ? (
