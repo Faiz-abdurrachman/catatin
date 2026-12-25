@@ -119,7 +119,8 @@ type CategoryFilter =
   | "Hackathon"
   | "Web3"
   | "AI & Data"
-  | "Tech & Desain"
+  | "UI/UX"
+  | "Tech & Dev"
   | "Bisnis & Case"
   | "KTI & Essay";
 type DeadlineFilter = "all" | "7d" | "30d" | "tba";
@@ -142,7 +143,8 @@ const CATEGORY_FILTER_OPTIONS: CategoryFilter[] = [
   "Hackathon",
   "Web3",
   "AI & Data",
-  "Tech & Desain",
+  "UI/UX",
+  "Tech & Dev",
   "Bisnis & Case",
   "KTI & Essay",
 ];
@@ -433,6 +435,7 @@ function getCompetitionCategories(
   ]
     .join(" ")
     .toLowerCase();
+  const hayFull = [hay, entry.content_md || ""].join(" ").toLowerCase();
 
   const out: Exclude<CategoryFilter, "all">[] = [];
   if (
@@ -457,11 +460,18 @@ function getCompetitionCategories(
     out.push("AI & Data");
   }
   if (
-    /ui\/ux|uiux|design|desain|pixel|frontend|software|iot|internet of things|developer|coding|tech/.test(
+    /\bui\s*\/\s*ux\b|\bux\s*\/\s*ui\b|\buiux\b|\bui\s+ux\b|user\s*interface|user\s*experience|product\s*design|web\s*design|desain\s*web|design\s*hackathon|\bfigma\b|wireframe|desain\s*antarmuka|desain\s*aplikasi/.test(
+      hayFull
+    )
+  ) {
+    out.push("UI/UX");
+  }
+  if (
+    /frontend|backend|fullstack|software|web\s*dev|webdev|web\s*application|mobile\s*app|iot|internet\s*of\s*things|developer|coding|\bctf\b|cyber\s*security|cybersecurity|tech/.test(
       hay
     )
   ) {
-    out.push("Tech & Desain");
+    out.push("Tech & Dev");
   }
   if (
     /business|bmc|bcc|marketing|entrepreneur|case competition|startup|imagine cup|brandstorm|fintech|innobiz/.test(
@@ -471,7 +481,7 @@ function getCompetitionCategories(
     out.push("Bisnis & Case");
   }
   if (
-    /essay|esai|kti|paper|poster|debat|olimpiade|lcc|smart competition/.test(
+    /essay|esai|kti|paper|poster|debat|olimpiade|lcc|smart competition|abstract|submit idea/.test(
       hay
     )
   ) {
@@ -741,7 +751,8 @@ export function CompetitionView({
       Hackathon: 0,
       Web3: 0,
       "AI & Data": 0,
-      "Tech & Desain": 0,
+      "UI/UX": 0,
+      "Tech & Dev": 0,
       "Bisnis & Case": 0,
       "KTI & Essay": 0,
     };
