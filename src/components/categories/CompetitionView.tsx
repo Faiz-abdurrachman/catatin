@@ -213,7 +213,7 @@ function getCompetitionLocationInfo(entry: CatatinEntry): {
       detectedPlace = "Depok / Jakarta (UI)";
     } else if (/studentsxceos/.test(hay)) detectedPlace = "Jakarta (StudentsxCEOs)";
     else detectedPlace = "Jabodetabek";
-  } else if (/\bbandung\b|\bitb\b|\bderrick\b|\bipfest\b|\bichec\b|himateka itb|telkom university|\bunpad\b/.test(hay)) {
+  } else if (/\bbandung\b|\bitb\b|\bderrick\b|\bipfest\b|\bichec\b|himateka itb|telkom university(?! surabaya)|\bunpad\b|\bulbi\b/.test(hay)) {
     regions.add("bandung");
     regions.add("indonesia");
     isIndonesia = true;
@@ -225,7 +225,7 @@ function getCompetitionLocationInfo(entry: CatatinEntry): {
       detectedPlace = "Bandung";
     }
   } else if (
-    /\bsemarang\b|\budinus\b|\bdncc\b|\bpolines\b|techcomfest|polytechnic computer club|\bsurabaya\b|upn veteran jawa timur|\bunair\b|ciputra|uc online|\bumsura\b|\bmalang\b|prime\.ub|brawijaya|\bits\b|\bsolo\b|\bsurakarta\b|\bundip\b/.test(
+    /\bsemarang\b|\budinus\b|\bdncc\b|\bpolines\b|techcomfest|polytechnic computer club|\bsurabaya\b|\bubaya\b|ifubaya|upn veteran jawa timur|\bunair\b|ciputra|uc online|\bumsura\b|\bmalang\b|prime\.ub|brawijaya|\bits\b|\bsolo\b|\bsurakarta\b|\bundip\b/.test(
       hay
     )
   ) {
@@ -237,13 +237,14 @@ function getCompetitionLocationInfo(entry: CatatinEntry): {
     else if (/upn veteran jawa timur/.test(hay)) detectedPlace = "Surabaya (UPN Veteran Jatim)";
     else if (/\bunair\b/.test(hay)) detectedPlace = "Surabaya (Unair)";
     else if (/ciputra|uc online/.test(hay)) detectedPlace = "Surabaya (Univ. Ciputra)";
+    else if (/\bubaya\b|ifubaya/.test(hay)) detectedPlace = "Surabaya (UBAYA)";
     else if (/\bumsura\b/.test(hay)) detectedPlace = "Surabaya (UMSURA)";
     else if (/prime\.ub|brawijaya|\bmalang\b/.test(hay)) detectedPlace = "Malang (Univ. Brawijaya)";
     else if (/\bsemarang\b/.test(hay)) detectedPlace = "Semarang";
     else if (/\bsurabaya\b/.test(hay)) detectedPlace = "Surabaya";
     else detectedPlace = "Jawa Tengah & Timur";
   } else if (
-    /\bpadang\b|tekinfo pnp|\baceh\b|lldikti wilayah xiii|\briau\b|\bunri\b|caltex riau|\bpalembang\b|bina darma|\bbali\b|unbi|undiksha|pendidikan ganesha|\bmakassar\b|\bmedan\b|\blampung\b/.test(
+    /\bpadang\b|tekinfo pnp|\baceh\b|lldikti wilayah xiii|\briau\b|\bunri\b|caltex riau|\bpalembang\b|bina darma|\bbali\b|unbi|undiksha|pendidikan ganesha|\bmakassar\b|\bmedan\b|\blampung\b|\bserang\b|\bbanten\b/.test(
       hay
     )
   ) {
@@ -256,18 +257,27 @@ function getCompetitionLocationInfo(entry: CatatinEntry): {
     else if (/bina darma|\bpalembang\b/.test(hay)) detectedPlace = "Palembang (Univ. Bina Darma)";
     else if (/undiksha|pendidikan ganesha/.test(hay)) detectedPlace = "Bali (Undiksha)";
     else if (/\bunbi\b|\bbali\b/.test(hay)) detectedPlace = "Bali (Univ. Bali Internasional)";
+    else if (/\blampung\b/.test(hay)) detectedPlace = "Bandar Lampung";
+    else if (/\bserang\b|\bbanten\b/.test(hay)) detectedPlace = "Serang, Banten";
     else detectedPlace = "Indonesia";
   }
 
   let overseasPlace: string | null = null;
   if (/stanford/.test(hay)) overseasPlace = "Stanford, California, AS";
   else if (/caltech|pasadena/.test(hay)) overseasPlace = "Pasadena, California, AS";
+  else if (/santa clara/.test(hay)) overseasPlace = "Santa Clara, California, AS";
   else if (/uiuc|urbana-champaign|hackillinois/.test(hay)) overseasPlace = "Illinois (UIUC), AS";
+  else if (/new york|\bnyc\b/.test(hay) && !/online \(global\)/.test(hay)) overseasPlace = "New York City, AS";
+  else if (/denver|ethdenver/.test(hay)) overseasPlace = "Denver, Colorado, AS";
+  else if (/tokyo|\bjapan\b|jepang/.test(hay)) overseasPlace = "Tokyo, Jepang";
+  else if (/lisbon|portugal/.test(hay)) overseasPlace = "Lisbon, Portugal";
+  else if (/prague|ethprague|ceko/.test(hay)) overseasPlace = "Prague, Ceko";
   else if (/cannes|\bfrance\b|prancis/.test(hay)) overseasPlace = "Cannes, Prancis";
   else if (/hong kong|\bhku\b/.test(hay)) overseasPlace = "Hong Kong (HKU)";
-  else if (/singapore|singapura|\bnaisc\b/.test(hay)) overseasPlace = "Singapura";
+  else if (/singapore|singapura|\bnaisc\b|token2049|\byai\.sg\b|\bnus\b/.test(hay)) overseasPlace = "Singapura";
   else if (/thammasat|rangsit|thailand/.test(hay)) overseasPlace = "Rangsit, Thailand (SIIT Thammasat)";
   else if (/kochi|tinkerspace/.test(hay)) overseasPlace = "Kochi, India";
+  else if (/jaipur|lnmhacks/.test(hay)) overseasPlace = "Jaipur, India (Online CTF)";
   else if (/chennai|ssn hacks|ssn college/.test(hay)) overseasPlace = "Chennai, India (SSN)";
   else if (/surat|gujarat|scetathon/.test(hay)) overseasPlace = "Surat, Gujarat, India";
   else if (/coimbatore/.test(hay)) overseasPlace = "Coimbatore, India";
@@ -280,19 +290,25 @@ function getCompetitionLocationInfo(entry: CatatinEntry): {
   if (overseasPlace) regions.add("luar_negeri");
 
   if (!isIndonesia && !overseasPlace) {
-    if (
-      /\bindonesia\b|\bnasional\b|\bkomdigi\b|\bhacktiv8\b|\bmahasiswa\b|\bpelajar\b|\bsiswa sma\b|\bsmk\b|\bpusbisnas\b|\badbis\b|\bnacops\b|\bnaffec\b|\bwise\b|wiranegara|jambore statistika|ioe2027|\brp\s*\d/.test(
+    const formatLoc = `${explicitLocation || ""} ${format || ""}`.toLowerCase();
+    if (/\bglobal\b|\bworldwide\b/.test(formatLoc) && !/\bindonesia\b/.test(formatLoc)) {
+      regions.add("luar_negeri");
+    } else if (
+      /\bindonesia\b|\bnasional\b|\bkomdigi\b|\bhacktiv8\b|\bpusbisnas\b|\badbis\b|\bnacops\b|\bnaffec\b|\bwise\b|wiranegara|jambore statistika|ioe2027|\brp\s*\d/.test(
         hay
       )
     ) {
       regions.add("indonesia");
       isIndonesia = true;
     } else if (
-      /\bglobal\b|\bworldwide\b|hackquest|ethglobal|microsoft|l'oreal|loreal|\bqnx\b|\baws\b|atlassian|kaggle|\bzoho\b|\bnova\b|clone hackathon|designboat|courtyard/.test(
+      /\bglobal\b|\bworldwide\b|hackquest|ethglobal|microsoft|l'oreal|loreal|\bqnx\b|\baws\b|atlassian|kaggle|\bzoho\b|\bnova\b|clone hackathon|designboat|courtyard|colosseum|superteam|dorahacks|taikai|devpost|ctftime|mlh/.test(
         hay
       )
     ) {
       regions.add("luar_negeri");
+    } else if (/\bmahasiswa\b|\bpelajar\b|\bsiswa sma\b|\bsmk\b/.test(hay)) {
+      regions.add("indonesia");
+      isIndonesia = true;
     }
   }
 
@@ -439,49 +455,49 @@ function getCompetitionCategories(
 
   const out: Exclude<CategoryFilter, "all">[] = [];
   if (
-    /hackathon|buildathon|hacktech|hackillinois|treehacks|scetathon|lunathon|dinacom|hack-to-win|\bhack\b/.test(
+    /hackathon|buildathon|hacktech|hackillinois|treehacks|scetathon|lunathon|dinacom|hack-to-win|\bhack\b|game jam|startup sprint/.test(
       hay
     )
   ) {
     out.push("Hackathon");
   }
   if (
-    /web3|blockchain|crypto|ethglobal|arbitrum|bittensor|bnb|solidity|onchain|defi|stellar|hackquest/.test(
+    /\bweb3\b|blockchain|\bcrypto\b(?!graphy)|ethglobal|arbitrum|bittensor|\bbnb\b|solidity|onchain|\bdefi\b|stellar|hackquest|\bsolana\b|polkadot|ethdenver|ethprague|token2049|colosseum|superteam|alvey|\bmoi\b/.test(
       hay
     )
   ) {
     out.push("Web3");
   }
   if (
-    /\bai\b|agent|agentic|llm|machine learning|data science|kaggle|statistika|vibecoding|vibe coding|deeptech/.test(
+    /\bai\b|agent|agentic|\bllm\b|machine learning|data science|datavers|kaggle|statistika|vibecoding|vibe coding|deeptech|tinyml|quantum|big data|genai|gen ai/.test(
       hay
     )
   ) {
     out.push("AI & Data");
   }
   if (
-    /\bui\s*\/\s*ux\b|\bux\s*\/\s*ui\b|\buiux\b|\bui\s+ux\b|user\s*interface|user\s*experience|product\s*design|web\s*design|desain\s*web|design\s*hackathon|\bfigma\b|wireframe|desain\s*antarmuka|desain\s*aplikasi/.test(
+    /\bui\s*\/\s*ux\b|\bux\s*\/\s*ui\b|\buiux\b|\bui\s+ux\b|user\s*interface|user\s*experience|product\s*design|web\s*design|desain\s*web|design\s*hackathon|\bfigma\b|wireframe|desain\s*antarmuka|desain\s*aplikasi|interaction\s*design|type\s*design|coin\s*design/.test(
       hayFull
     )
   ) {
     out.push("UI/UX");
   }
   if (
-    /frontend|backend|fullstack|software|web\s*dev|webdev|web\s*application|mobile\s*app|iot|internet\s*of\s*things|developer|coding|\bctf\b|cyber\s*security|cybersecurity|tech/.test(
+    /frontend|backend|fullstack|software|web\s*dev|webdev|web\s*application|mobile\s*app|\biot\b|internet\s*of\s*things|developer|coding|\bctf\b|cyber\s*security|cybersecurity|capture\s*the\s*flag|programming|networking|open source|open-source|swift|gsoc|summer of code|\berp\b|\btech\b/.test(
       hay
     )
   ) {
     out.push("Tech & Dev");
   }
   if (
-    /business|bmc|bcc|marketing|entrepreneur|case competition|startup|imagine cup|brandstorm|fintech|innobiz/.test(
+    /business|\bbmc\b|\bbcc\b|marketing|entrepreneur|case competition|startup|imagine cup|brandstorm|fintech|innobiz|ideaverse|\berp\b|\bnexus\b/.test(
       hay
     )
   ) {
     out.push("Bisnis & Case");
   }
   if (
-    /essay|esai|kti|paper|poster|debat|olimpiade|lcc|smart competition|abstract|submit idea/.test(
+    /\bessay\b|\besai\b|\bkti\b|\bpaper\b|\bposter\b|\bdebat\b|olimpiade|\blcc\b|smart competition|\babstract\b|submit idea|infografis|karya tulis|karya ilmiah/.test(
       hay
     )
   ) {
