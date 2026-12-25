@@ -842,25 +842,25 @@ export function CompetitionView({
         return blob.includes(q);
       })
       .sort((a, b) => {
-        if (sortBy === "newest") {
-          return (
-            new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
+        const latestTs = (x: CatatinEntry) =>
+          Math.max(
+            Date.parse(String(x.created_at || "")) || 0,
+            Date.parse(String(x.updated_at || "")) || 0,
+            Date.parse(String(x.occurred_at || "")) || 0
           );
+        if (sortBy === "newest") {
+          return latestTs(b) - latestTs(a);
         }
         if (sortBy === "title") {
           return a.title.localeCompare(b.title);
         }
         if (tab === "expired") {
-          return (
-            new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
-          );
+          return latestTs(b) - latestTs(a);
         }
         const ca = getCountdownBadge(a, todayKey).sortDays;
         const cb = getCountdownBadge(b, todayKey).sortDays;
         if (ca !== cb) return ca - cb;
-        return (
-          new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()
-        );
+        return latestTs(b) - latestTs(a);
       });
   }, [
     tabScopedEntries,
@@ -987,6 +987,23 @@ export function CompetitionView({
     [selectedEntry, signedMap]
   );
 
+  const lastUpdatedLabel = useMemo(() => {
+    let latest = 0;
+    for (const e of entries) {
+      for (const raw of [e.updated_at, e.created_at, e.occurred_at]) {
+        const ts = Date.parse(String(raw || ""));
+        if (Number.isFinite(ts) && ts > latest) latest = ts;
+      }
+    }
+    if (!latest) return null;
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(latest));
+  }, [entries]);
+
   return (
     <div className="space-y-4 min-w-0">
       {/* Header */}
@@ -1006,7 +1023,8 @@ export function CompetitionView({
               {category.name}
             </h1>
             <p className="text-xs text-[var(--text-secondary)] truncate">
-              Tracker hackathon, lomba & deadline pendaftaran
+              Tracker hackathon &amp; lomba
+              {lastUpdatedLabel ? ` · Update ${lastUpdatedLabel}` : ""}
             </p>
           </div>
         </div>
